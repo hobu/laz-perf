@@ -605,8 +605,10 @@ TEST(io_tests, chunk_decompressor_rejects_negative_extra_bytes)
     const char buf[100] = {};
     for (int format : { 0, 1, 2, 3, 6, 7, 8 })
     {
-        EXPECT_THROW(reader::chunk_decompressor(format, -1, buf), error);
-        EXPECT_THROW(reader::chunk_decompressor(format, -1, buf, sizeof(buf)), error);
+        const std::string message = "Invalid extra byte count: -1, but at least 0 required.";
+        EXPECT_EQ(errorMessage([&]() { reader::chunk_decompressor(format, -1, buf); }), message);
+        EXPECT_EQ(errorMessage([&]() {
+            reader::chunk_decompressor(format, -1, buf, sizeof(buf)); }), message);
         EXPECT_NO_THROW(reader::chunk_decompressor(format, 0, buf, sizeof(buf)));
         EXPECT_NO_THROW(reader::chunk_decompressor(format, 3, buf, sizeof(buf)));
     }
