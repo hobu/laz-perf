@@ -127,14 +127,16 @@ void basic_file::Private::readPoint(char *out)
     {
         if (!pdecompressor || chunk_point_num == current_chunk->count)
         {
+            // The header can declare more points than the chunk table covers.
+            chunk *next_chunk = current_chunk ? current_chunk + 1 : chunks.data();
+            if (next_chunk == chunks.data() + chunks.size())
+                throw error("Can't read point. No more chunks.");
+
             pdecompressor = build_las_decompressor(stream->cb(), head12.point_format_id,
                 head12.ebCount());
 
             // reset chunk state
-            if (current_chunk == nullptr)
-                current_chunk = chunks.data();
-            else
-                current_chunk++;
+            current_chunk = next_chunk;
             chunk_point_num = 0;
         }
 

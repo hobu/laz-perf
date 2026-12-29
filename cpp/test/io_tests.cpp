@@ -479,6 +479,57 @@ TEST(io_tests, rejects_truncated_layer)
         "Unexpected end of compressed data: at least 5 bytes required, 4 available.");
 }
 
+TEST(io_tests, rejects_reads_past_last_chunk)
+{
+    // The point count in the header can be larger than the number of points covered by the
+    // chunk table. Reading on used to run past the end of the chunk list.
+    const std::string filename = makeTempFileName();
+    const int count = 300;
+    {
+        writer::named_file::config c({0.01, 0.01, 0.01}, {0.0, 0.0, 0.0}, 100);
+        writer::named_file f(filename, c);
+        for (int i = 0; i < count; ++i)
+        {
+            las::point10 p;
+            p.x = i;
+            f.writePoint(reinterpret_cast<const char *>(&p));
+        }
+        f.close();
+    }
+
+    std::vector<char> buf;
+    {
+        std::ifstream in(filename, std::ios::binary);
+        buf.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    }
+    std::remove(filename.c_str());
+
+    // The point count is at byte 107 of the header.
+    uint32_t declared = 1000;
+    std::memcpy(buf.data() + 107, &declared, sizeof(declared));
+
+    reader::mem_file f(buf.data(), buf.size());
+    ASSERT_EQ(f.pointCount(), declared);
+
+    las::point10 p;
+    for (int i = 0; i < count; ++i)
+    {
+        f.readPoint(reinterpret_cast<char *>(&p));
+        ASSERT_EQ(p.x, i);
+    }
+    // Keep failing if the caller tries again.
+    for (int i = 0; i < 5; ++i)
+        EXPECT_THROW(f.readPoint(reinterpret_cast<char *>(&p)), error);
+}
+
+TEST(io_tests, rejects_point_read_with_empty_chunk_table)
+{
+    reader::named_file f(testFile("no-points-1.3.laz"));
+    std::vector<char> buf(f.header().point_record_length);
+    for (int i = 0; i < 5; ++i)
+        EXPECT_THROW(f.readPoint(buf.data()), error);
+}
+
 TEST(io_tests, extrabytes)
 {
     // Total point length of 61 - 27 extra bytes
