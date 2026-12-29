@@ -98,8 +98,10 @@
 
 #include <cassert>
 #include <memory>
+#include <string>
 
 #include "coderbase.hpp"
+#include "excepts.hpp"
 
 namespace lazperf
 {
@@ -148,6 +150,12 @@ public:
             (instream.getByte() << 16) |
             (instream.getByte() << 8) |
             instream.getByte();
+
+        // Decoding is only memory-safe while value < length. Every operation preserves that,
+        // so it's sufficient to check it here, where value comes straight from the input.
+        // An encoder never writes a value outside of the initial interval.
+        if (value >= length)
+            throw error("Invalid compressed data.");
     }
 
     template<typename TEntropyModel>

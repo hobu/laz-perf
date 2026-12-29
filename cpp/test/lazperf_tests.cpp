@@ -90,6 +90,23 @@ TEST(lazperf_tests, packers_canpack_gpstime) {
 	}
 }
 
+// The decoder's initial interval is [0, 0xFFFFFFFF), so a stream can't start with 0xFFFFFFFF.
+// Accepting it let later symbols index past the end of the model tables.
+TEST(lazperf_tests, decoder_rejects_invalid_initial_value)
+{
+    auto init = [](unsigned char last)
+    {
+        decoders::arithmetic<MemoryStream> decoder;
+        for (int i = 0; i < 3; ++i)
+            decoder.getInStream().putByte(0xFF);
+        decoder.getInStream().putByte(last);
+        decoder.readInitBytes();
+    };
+
+    EXPECT_NO_THROW(init(0xFE));
+    EXPECT_THROW(init(0xFF), error);
+}
+
 TEST(lazperf_tests, packers_canpack_rgb) {
 
 	las::rgb c(1<<15, 1<<14, 1<<13);
