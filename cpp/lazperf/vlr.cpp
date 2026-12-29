@@ -28,16 +28,41 @@
 ===============================================================================
 */
 
+#include <algorithm>
 #include <string>
 
 #include "Extractor.hpp"
 #include "Inserter.hpp"
 #include "charbuf.hpp"
+#include "excepts.hpp"
 #include "utils.hpp"
 #include "vlr.hpp"
 
 namespace lazperf
 {
+
+std::vector<char> readVlrData(std::istream& in, uint64_t size)
+{
+    const uint64_t BlockSize = 1 << 20;
+
+    std::vector<char> buf;
+    while (size)
+    {
+        const size_t count = (size_t)(std::min)(size, BlockSize);
+        const size_t pos = buf.size();
+
+        buf.resize(pos + count);
+        in.read(buf.data() + pos, count);
+        const size_t got = (size_t)in.gcount();
+        if (got < count)
+        {
+            buf.resize(pos + got);
+            break;
+        }
+        size -= count;
+    }
+    return buf;
+}
 
 const int vlr_header::Size = 54;
 
@@ -360,8 +385,9 @@ eb_vlr eb_vlr::create(std::istream& in, int byteSize)
 
 void eb_vlr::read(std::istream& in, int byteSize)
 {
-    std::vector<char> buf(byteSize);
-    in.read(buf.data(), buf.size());
+    if (byteSize < 0)
+        throw error("Invalid VLR length.");
+    std::vector<char> buf = readVlrData(in, byteSize);
     fill(buf.data(), buf.size());
 }
 
@@ -474,8 +500,9 @@ wkt_vlr wkt_vlr::create(std::istream& in, int byteSize)
 
 void wkt_vlr::read(std::istream& in, int byteSize)
 {
-    std::vector<char> buf(byteSize);
-    in.read(buf.data(), buf.size());
+    if (byteSize < 0)
+        throw error("Invalid VLR length.");
+    std::vector<char> buf = readVlrData(in, byteSize);
     fill(buf.data(), buf.size());
 }
 

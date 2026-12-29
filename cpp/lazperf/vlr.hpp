@@ -72,6 +72,10 @@ struct LAZPERF_EXPORT evlr_header
     static const int Size;
 };
 
+// Read up to 'size' bytes. The result is shorter if the stream ends first. Since the size normally
+// comes from a file, memory is allocated as data is read rather than all at once.
+std::vector<char> readVlrData(std::istream& in, uint64_t size);
+
 struct vlr_index_rec
 {
     std::string user_id;  // 16 chars max

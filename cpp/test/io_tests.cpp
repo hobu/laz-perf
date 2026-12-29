@@ -1055,6 +1055,64 @@ TEST(io_tests, issue22)
     std::remove(tempfile.c_str());
 }
 
+namespace
+{
+
+// Write a file of zeroed points and return its bytes so that a test can corrupt them.
+std::vector<char> vlrTestFile(int format, int minor, int count, unsigned chunkSize)
+{
+    writer::named_file::config c({ 1, 1, 1 }, { 0, 0, 0 }, chunkSize);
+    c.pdrf = format;
+    c.minor_version = minor;
+    std::string filename = makeTempFileName();
+    writer::named_file out(filename, c);
+    std::vector<char> point(baseCount(format));
+    for (int i = 0; i < count; ++i)
+        out.writePoint(point.data());
+    out.close();
+
+    std::ifstream in(filename, std::ios::binary);
+    std::vector<char> buf { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+    in.close();
+    std::remove(filename.c_str());
+    return buf;
+}
+
+} // unnamed namespace
+
+TEST(io_tests, vlr_lengths_are_not_trusted)
+{
+    auto addEvlr = [](const std::string& user, uint64_t length)
+    {
+        std::vector<char> buf = vlrTestFile(6, 4, 0, 0);
+        const uint64_t offset = buf.size();
+        const uint32_t count = 1;
+        memcpy(buf.data() + 235, &offset, sizeof(offset));
+        memcpy(buf.data() + 243, &count, sizeof(count));
+
+        evlr_header h { 0, user, 4, length, "" };
+        std::vector<char> evlr = h.data();
+        buf.insert(buf.end(), evlr.begin(), evlr.end());
+        buf.resize(buf.size() + 10);
+        return buf;
+    };
+
+    // Data that isn't in the file.
+    std::vector<char> buf = addEvlr("foo", 1ULL << 40);
+    reader::mem_file f(buf.data(), buf.size());
+    EXPECT_THROW(f.vlrData("foo", 4), error);
+
+    buf = addEvlr("foo", 10);
+    reader::mem_file f2(buf.data(), buf.size());
+    EXPECT_EQ(f2.vlrData("foo", 4).size(), 10u);
+
+    // The extra bytes VLR is read on open.
+    buf = addEvlr("LASF_Spec", 0x7FFFFFFF);
+    EXPECT_NO_THROW(reader::mem_file(buf.data(), buf.size()));
+    buf = addEvlr("LASF_Spec", 0x80000000);
+    EXPECT_THROW(reader::mem_file(buf.data(), buf.size()), error);
+}
+
 TEST(io_tests, vlrIndex)
 {
     reader::named_file f(testFile("point10.las.laz"));
