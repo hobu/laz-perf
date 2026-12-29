@@ -725,6 +725,48 @@ TEST(io_tests, can_encode_large_files)
 }
 
 
+namespace
+{
+
+// Write a file of zeroed points and return its bytes so that a test can corrupt them.
+std::vector<char> evlrTestFile(int format, int minor, int count, unsigned chunkSize)
+{
+    writer::named_file::config c({ 1, 1, 1 }, { 0, 0, 0 }, chunkSize);
+    c.pdrf = format;
+    c.minor_version = minor;
+    std::string filename = makeTempFileName();
+    writer::named_file out(filename, c);
+    std::vector<char> point(baseCount(format));
+    for (int i = 0; i < count; ++i)
+        out.writePoint(point.data());
+    out.close();
+
+    std::ifstream in(filename, std::ios::binary);
+    std::vector<char> buf { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+    in.close();
+    std::remove(filename.c_str());
+    return buf;
+}
+
+} // unnamed namespace
+
+TEST(io_tests, rejects_evlr_that_seeks_backwards)
+{
+    std::vector<char> buf = evlrTestFile(6, 4, 0, 0);
+
+    // Append an EVLR whose length is the size of an EVLR header, negated, and claim that
+    // there are 20 of them.
+    const uint64_t offset = buf.size();
+    const uint32_t count = 20;
+    const uint64_t length = (uint64_t)-evlr_header::Size;
+    buf.resize(buf.size() + evlr_header::Size);
+    memcpy(buf.data() + 235, &offset, sizeof(offset));
+    memcpy(buf.data() + 243, &count, sizeof(count));
+    memcpy(buf.data() + offset + 20, &length, sizeof(length));
+
+    EXPECT_THROW(reader::mem_file(buf.data(), buf.size()), error);
+}
+
 TEST(io_tests, variable_chunks)
 {
     std::string fname = makeTempFileName();

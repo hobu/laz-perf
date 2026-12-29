@@ -247,6 +247,10 @@ void basic_file::Private::parseVLRs()
         while (count < head14.evlr_count && f->good() && !f->eof())
         {
             evlr_header h = evlr_header::create(*f);
+
+            // Stream offsets are signed. A larger length would move us backwards below.
+            if (h.data_length > (uint64_t)(std::numeric_limits<int64_t>::max)())
+                throw error("Invalid EVLR length.");
             vlr_index.emplace_back(h, f->tellg());
 
             // If we don't read the VLR, seek past it.
