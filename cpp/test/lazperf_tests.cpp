@@ -133,6 +133,61 @@ TEST(lazperf_tests, packers_canpack_rgb) {
 	EXPECT_EQ(std::equal(buf+4, buf+6, (char*)&c.b), true);
 }
 
+// Each GPS time can switch to another of the four time sequences. A file that did nothing but
+// switch used to recurse once per switch and overflow the stack.
+TEST(lazperf_tests, gpstime_sequence_switches_are_limited)
+{
+    auto decode = [](int switches)
+    {
+        MemoryStream s;
+        OutCbStream out(s.outCb());
+        encoders::arithmetic<OutCbStream> encoder(out);
+
+        // The first point is stored raw.
+        const unsigned char first[28] {};
+        out.putBytes(first, sizeof(first));
+
+        // The second has no changes to X, Y, Z or any other field before the GPS time.
+        models::arithmetic changed(64);
+        encoder.encodeSymbol(changed, 0);
+        for (uint32_t contexts : { 2, 22, 20 })
+        {
+            compressors::integer xyz(32, contexts);
+            xyz.init();
+            xyz.compress(encoder, 0, 0, 0);
+        }
+
+        models::arithmetic model(6);
+        for (int i = 0; i < switches; ++i)
+            encoder.encodeSymbol(model, 3);
+        encoder.encodeSymbol(model, 0);
+        encoder.done();
+
+        point_decompressor_1 decompressor(s.inCb());
+        char buf[28];
+        decompressor.decompress(buf);
+        decompressor.decompress(buf);
+        for (char c : buf)
+            EXPECT_EQ(c, 0);
+    };
+
+    EXPECT_NO_THROW(decode(1));
+    EXPECT_NO_THROW(decode(3));
+    for (int switches : { 4, 1000000 })
+    {
+        std::string message;
+        try
+        {
+            decode(switches);
+        }
+        catch (const error& e)
+        {
+            message = e.what();
+        }
+        EXPECT_EQ(message, "Too many GPS time sequence switches than allowed");
+    }
+}
+
 TEST(lazperf_tests, las_structs_are_of_correct_size)
 {
 	EXPECT_EQ(sizeof(las::point10), 20u);

@@ -795,6 +795,9 @@ char *Point14Decompressor::decompress(char *buf, int& scArg)
 
 void Point14Decompressor::decodeGpsTime(ChannelCtx& c)
 {
+    // There are four sequences, so there's never a reason to switch more than three times.
+    int switches = 0;
+
     loop:
     if (c.last_gpstime_diff_[c.last_gps_seq_] == 0)
     {
@@ -823,6 +826,8 @@ void Point14Decompressor::decodeGpsTime(ChannelCtx& c)
         else
         {
             c.last_gps_seq_ = (c.last_gps_seq_ + multi - 1) & 3;
+            if (++switches > 3)
+                throw error("Too many GPS time sequence switches than allowed");
             goto loop;
         }
     }
@@ -910,6 +915,8 @@ void Point14Decompressor::decodeGpsTime(ChannelCtx& c)
         else if (multi >= GpstimeMultiCodeFull)
         {
             c.last_gps_seq_ = (c.last_gps_seq_ + multi - GpstimeMultiCodeFull) & 3;
+            if (++switches > 3)
+                throw error("Too many GPS time sequence switches than allowed");
             goto loop;
         }
     }
