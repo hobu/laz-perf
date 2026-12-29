@@ -173,8 +173,19 @@ TEST(lazperf_tests, gpstime_sequence_switches_are_limited)
 
     EXPECT_NO_THROW(decode(1));
     EXPECT_NO_THROW(decode(3));
-    EXPECT_THROW(decode(4), error);
-    EXPECT_THROW(decode(1000000), error);
+    for (int switches : { 4, 1000000 })
+    {
+        std::string message;
+        try
+        {
+            decode(switches);
+        }
+        catch (const error& e)
+        {
+            message = e.what();
+        }
+        EXPECT_EQ(message, "Too many GPS time sequence switches than allowed");
+    }
 }
 
 TEST(lazperf_tests, las_structs_are_of_correct_size)

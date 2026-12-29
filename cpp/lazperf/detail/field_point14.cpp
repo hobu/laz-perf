@@ -827,7 +827,7 @@ void Point14Decompressor::decodeGpsTime(ChannelCtx& c)
         {
             c.last_gps_seq_ = (c.last_gps_seq_ + multi - 1) & 3;
             if (++switches > 3)
-                throw error("Invalid GPS time sequence.");
+                throw error("Too many GPS time sequence switches than allowed");
             goto loop;
         }
     }
@@ -916,7 +916,7 @@ void Point14Decompressor::decodeGpsTime(ChannelCtx& c)
         {
             c.last_gps_seq_ = (c.last_gps_seq_ + multi - GpstimeMultiCodeFull) & 3;
             if (++switches > 3)
-                throw error("Invalid GPS time sequence.");
+                throw error("Too many GPS time sequence switches than allowed");
             goto loop;
         }
     }

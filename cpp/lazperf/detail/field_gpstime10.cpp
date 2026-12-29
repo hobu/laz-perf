@@ -320,7 +320,7 @@ char *Gpstime10Decompressor::decompress(char *buf)
             // we switch to another sequence
             last = (last + multi -2) & 3;
             if (++switches > 3)
-                throw error("Invalid GPS time sequence.");
+                throw error("Too many GPS time sequence switches than allowed");
             goto loop;
         }
     }
@@ -399,7 +399,7 @@ char *Gpstime10Decompressor::decompress(char *buf)
         {
             last = (last + multi - LASZIP_GPSTIME_MULTI_CODE_FULL) & 3;
             if (++switches > 3)
-                throw error("Invalid GPS time sequence.");
+                throw error("Too many GPS time sequence switches than allowed");
             goto loop;
         }
     }
