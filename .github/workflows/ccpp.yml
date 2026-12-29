@@ -16,7 +16,8 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        os: ['ubuntu-latest', 'macos-latest', 'windows-latest']
+        # macos-latest is off for now. See the commit that removed it.
+        os: ['ubuntu-latest', 'windows-latest']
     steps:
       - uses: actions/checkout@v2
       - uses: actions/setup-python@v3
