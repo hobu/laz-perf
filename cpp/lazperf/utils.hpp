@@ -37,6 +37,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <new>
 
 #include "portable_endian.hpp"
 
@@ -281,6 +282,8 @@ struct Summer
 inline void *aligned_malloc(int size)
 {
     void *mem = malloc(size+ALIGN+sizeof(void*));
+    if (!mem)
+        throw std::bad_alloc();
     void **ptr = (void**)(( ((uintptr_t)mem)+ALIGN+sizeof(void*) ) & ~(uintptr_t)(ALIGN-1) );
     ptr[-1] = mem;
     return ptr;
