@@ -386,7 +386,8 @@ eb_vlr eb_vlr::create(std::istream& in, int byteSize)
 void eb_vlr::read(std::istream& in, int byteSize)
 {
     if (byteSize < 0)
-        throw error("Invalid VLR length.");
+        throw error("Invalid extra bytes VLR length: " + std::to_string(byteSize) +
+            " bytes, but at least 0 required.");
     std::vector<char> buf = readVlrData(in, byteSize);
     fill(buf.data(), buf.size());
 }
@@ -501,7 +502,8 @@ wkt_vlr wkt_vlr::create(std::istream& in, int byteSize)
 void wkt_vlr::read(std::istream& in, int byteSize)
 {
     if (byteSize < 0)
-        throw error("Invalid VLR length.");
+        throw error("Invalid WKT VLR length: " + std::to_string(byteSize) +
+            " bytes, but at least 0 required.");
     std::vector<char> buf = readVlrData(in, byteSize);
     fill(buf.data(), buf.size());
 }

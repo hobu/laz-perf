@@ -1100,7 +1100,8 @@ TEST(io_tests, vlr_lengths_are_not_trusted)
     // Data that isn't in the file.
     std::vector<char> buf = addEvlr("foo", 1ULL << 40);
     reader::mem_file f(buf.data(), buf.size());
-    EXPECT_THROW(f.vlrData("foo", 4), error);
+    EXPECT_EQ(errorMessage([&]() { f.vlrData("foo", 4); }),
+        "Not enough bytes for VLR 'foo' 4: 1099511627776 required, 10 available.");
 
     buf = addEvlr("foo", 10);
     reader::mem_file f2(buf.data(), buf.size());
@@ -1110,7 +1111,14 @@ TEST(io_tests, vlr_lengths_are_not_trusted)
     buf = addEvlr("LASF_Spec", 0x7FFFFFFF);
     EXPECT_NO_THROW(reader::mem_file(buf.data(), buf.size()));
     buf = addEvlr("LASF_Spec", 0x80000000);
-    EXPECT_THROW(reader::mem_file(buf.data(), buf.size()), error);
+    EXPECT_EQ(errorMessage([&]() { reader::mem_file(buf.data(), buf.size()); }),
+        "Invalid extra bytes VLR length: 2147483648 bytes, but at most 2147483647 allowed.");
+
+    std::istringstream empty;
+    EXPECT_EQ(errorMessage([&]() { eb_vlr::create(empty, -1); }),
+        "Invalid extra bytes VLR length: -1 bytes, but at least 0 required.");
+    EXPECT_EQ(errorMessage([&]() { wkt_vlr::create(empty, -1); }),
+        "Invalid WKT VLR length: -1 bytes, but at least 0 required.");
 }
 
 TEST(io_tests, vlrIndex)

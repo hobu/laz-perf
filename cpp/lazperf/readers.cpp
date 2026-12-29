@@ -284,7 +284,9 @@ bool basic_file::Private::extractVlr(const std::string& user_id, uint16_t record
     else if (user_id == "LASF_Spec" && record_id == 4)
     {
         if (data_length > (uint64_t)(std::numeric_limits<int>::max)())
-            throw error("Invalid extra bytes VLR length.");
+            throw error("Invalid extra bytes VLR length: " + std::to_string(data_length) +
+                " bytes, but at most " + std::to_string((std::numeric_limits<int>::max)()) +
+                " allowed.");
         eb.read(*f, (int) data_length);
         return true;
     }
@@ -308,7 +310,9 @@ std::vector<char> basic_file::Private::vlrData(const std::string& user_id, uint1
             f->clear();
             f->seekg(position);
             if (data.size() != rec.data_length)
-                throw error("VLR extends past the end of the file.");
+                throw error("Not enough bytes for VLR '" + user_id + "' " +
+                    std::to_string(record_id) + ": " + std::to_string(rec.data_length) +
+                    " required, " + std::to_string(data.size()) + " available.");
             break;
         }
     return data;
