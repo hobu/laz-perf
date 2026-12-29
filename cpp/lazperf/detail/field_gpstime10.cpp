@@ -286,7 +286,11 @@ char *Gpstime10Decompressor::decompress(char *buf)
         return buf + sizeof(las::gpstime);
     }
 
+    // There are four sequences, so there's never a reason to switch more than three times.
+    int switches = 0;
     int multi;
+
+    loop:
     if (last_gpstime_diff[last] == 0)
     {
         // if the last integer difference was zero
@@ -315,7 +319,9 @@ char *Gpstime10Decompressor::decompress(char *buf)
         {
             // we switch to another sequence
             last = (last + multi -2) & 3;
-            decompress(buf);
+            if (++switches > 3)
+                throw error("Invalid GPS time sequence.");
+            goto loop;
         }
     }
     else
@@ -392,7 +398,9 @@ char *Gpstime10Decompressor::decompress(char *buf)
         else if (multi >=  LASZIP_GPSTIME_MULTI_CODE_FULL)
         {
             last = (last + multi - LASZIP_GPSTIME_MULTI_CODE_FULL) & 3;
-            decompress(buf);
+            if (++switches > 3)
+                throw error("Invalid GPS time sequence.");
+            goto loop;
         }
     }
 
