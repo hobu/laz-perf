@@ -193,7 +193,9 @@ bool basic_file::Private::loadHeader()
     // negative if the record can't hold the fields of its point format.
     if (head12.ebCount() < 0)
         throw error("Point record length " + std::to_string(head12.point_record_length) +
-            " is too short for point format " + std::to_string(head12.pointFormat()) + ".");
+            " is too short for point format " + std::to_string(head12.pointFormat()) +
+            ", which needs at least " + std::to_string(baseCount(head12.point_format_id)) +
+            " bytes.");
 
     if (head12.compressed())
         compressed = true;

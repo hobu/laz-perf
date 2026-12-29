@@ -635,8 +635,10 @@ TEST(io_tests, rejects_point_records_shorter_than_format)
             for (int length : { size - 1, 1, 0 })
             {
                 setLength(buf, length);
-                EXPECT_THROW(reader::mem_file(buf.data(), buf.size()), error)
-                    << "format " << format << " length " << length;
+                EXPECT_EQ(errorMessage([&]() { reader::mem_file(buf.data(), buf.size()); }),
+                    "Point record length " + std::to_string(length) +
+                    " is too short for point format " + std::to_string(format) +
+                    ", which needs at least " + std::to_string(size) + " bytes.");
             }
         }
 
