@@ -69,6 +69,22 @@ std::string makeTempFileName()
     return filename;
 }
 
+// Run a function and return the message of the error it throws, or an empty string if it
+// doesn't throw one.
+template <typename Func>
+std::string errorMessage(Func func)
+{
+    try
+    {
+        func();
+    }
+    catch (const error& e)
+    {
+        return e.what();
+    }
+    return "";
+}
+
 TEST(io_tests, io_structs_are_of_correct_size)
 {
     EXPECT_EQ(header12::Size, 227u);
@@ -324,7 +340,8 @@ TEST(io_tests, rejects_overflowing_chunk_count)
         std::istringstream iss(s, std::ios::binary);
         reader::generic_file f(iss);
     };
-    EXPECT_THROW(func(), error);
+    EXPECT_EQ(errorMessage(func), "Bad chunk table: 4294967295 chunks, but at most 1066 allowed "
+        "for 1065 points.");
 }
 
 TEST(io_tests, extrabytes)

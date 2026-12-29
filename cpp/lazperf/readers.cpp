@@ -28,6 +28,7 @@
 ===============================================================================
 */
 
+#include <limits>
 #include <string>
 
 #include "readers.hpp"
@@ -329,14 +330,20 @@ void basic_file::Private::parseChunkTable()
     // chunk holds at least one point, except that a point-less file still writes
     // a single empty chunk, so a valid chunk count never exceeds pointCount + 1.
     uint64_t chunk_count = chunk_table_header.chunk_count;
-    if (chunk_count > pointCount() + 1)
-        throw error("Bad chunk table. Chunk count exceeds point count.");
+    uint64_t max_chunks = pointCount();
+    if (max_chunks < (std::numeric_limits<uint64_t>::max)())
+        max_chunks++;
+    if (chunk_count > max_chunks)
+        throw error("Bad chunk table: " + std::to_string(chunk_count) + " chunks, but at most " +
+            std::to_string(max_chunks) + " allowed for " + std::to_string(pointCount()) +
+            " points.");
 
     // The point count comes from the file too, so it cannot be the only limit. Where
     // size_t is 32 bits (WASM), `chunk_count + 1` could still be truncated to 0 when
     // passed to resize().
     if (chunk_count >= chunks.max_size())
-        throw error("Bad chunk table. Too many chunks.");
+        throw error("Bad chunk table: " + std::to_string(chunk_count) + " chunks, but at most " +
+            std::to_string(chunks.max_size() - 1) + " fit in memory.");
 
     // Allocate enough room for the chunk table plus one because of the crazy way that
     // the chunk table is written. Once it is fixed up, we resize back to the correct size.
