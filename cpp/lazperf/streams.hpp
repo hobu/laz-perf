@@ -29,6 +29,7 @@
 #ifndef __streams_hpp__
 #define __streams_hpp__
 
+#include <algorithm>
 #include <vector>
 #include <iostream>
 #include <string>
@@ -137,12 +138,22 @@ struct MemoryStream
         return buf.size();
     }
 
-    // Copy bytes from the source stream to this stream.
+    // Copy bytes from the source stream to this stream. The size normally comes from a file, so
+    // allocate as data is read. The source throws if it runs out.
     template <typename TSrc>
     void copy(TSrc& in, size_t bytes)
     {
-        buf.resize(bytes);
-        in.getBytes(buf.data(), bytes);
+        const size_t BlockSize = 1 << 20;
+
+        buf.clear();
+        while (bytes)
+        {
+            const size_t count = (std::min)(bytes, BlockSize);
+            const size_t pos = buf.size();
+            buf.resize(pos + count);
+            in.getBytes(buf.data() + pos, count);
+            bytes -= count;
+        }
     }
 
     const uint8_t *data() const

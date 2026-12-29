@@ -197,6 +197,30 @@ TEST(lazperf_tests, las_structs_are_of_correct_size)
 
 
 
+TEST(lazperf_tests, memory_stream_copy_allocates_as_it_reads)
+{
+    // A source with 3,000,000 bytes.
+    size_t pos = 0;
+    InCbStream in([&pos](unsigned char *buf, size_t size)
+    {
+        if (pos + size > 3000000)
+            throw error("Unexpected end of file.");
+        for (size_t i = 0; i < size; ++i)
+            buf[i] = (unsigned char)(pos++ % 251);
+    });
+
+    MemoryStream good;
+    good.copy(in, 2500000);
+    ASSERT_EQ(good.buffer().size(), 2500000u);
+    for (size_t i = 0; i < good.buffer().size(); ++i)
+        ASSERT_EQ(good.buffer()[i], i % 251);
+
+    pos = 0;
+    MemoryStream bad;
+    EXPECT_THROW(bad.copy(in, 1 << 30), error);
+    EXPECT_LT(bad.buffer().capacity(), 1u << 24);
+}
+
 TEST(lazperf_tests, correctly_packs_unpacks_point10) {
 
 	for (int i = 0 ; i < 1000 ; i ++) {
