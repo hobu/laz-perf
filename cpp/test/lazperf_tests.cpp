@@ -144,10 +144,12 @@ TEST(lazperf_tests, decoder_rejects_values_that_are_too_large)
     // is the value divided by 0xFFFFFF.
     EXPECT_EQ(read({ 0xFF, 0xFE, 0xFF, 0xFF }, true), "");
     EXPECT_EQ(read({ 0xFF, 0xFF, 0x00, 0x00 }, true),
-        "Invalid compressed data: value 65536, but at most 65535 allowed.");
+        "Invalid compressed data: read the value 65536 where a 16-bit number was expected, "
+        "which allows at most 65535.");
     EXPECT_EQ(read({ 0xFF, 0xFF, 0xFE, 0xFF }, false), "");
     EXPECT_EQ(read({ 0xFF, 0xFF, 0xFF, 0x00 }, false),
-        "Invalid compressed data: value 256, but at most 255 allowed.");
+        "Invalid compressed data: read the value 256 where an 8-bit number was expected, "
+        "which allows at most 255.");
 }
 
 TEST(lazperf_tests, packers_canpack_rgb) {

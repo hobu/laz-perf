@@ -282,8 +282,10 @@ public:
     // values, so invalid data can decode to a value that's too large.
     [[noreturn]] static void throwInvalid(uint32_t value, int bits)
     {
-        throw error("Invalid compressed data: value " + std::to_string(value) +
-            ", but at most " + std::to_string((1u << bits) - 1) + " allowed.");
+        throw error("Invalid compressed data: read the value " + std::to_string(value) +
+            " where " + (bits == 8 ? "an " : "a ") + std::to_string(bits) +
+            "-bit number was expected, which allows at most " +
+            std::to_string((1u << bits) - 1) + ".");
     }
 
     uint8_t readByte()
