@@ -53,6 +53,7 @@ struct basic_file::Private
     bool open(std::istream& f);
     uint64_t firstChunkOffset() const;
     void readPoint(char *out);
+    [[noreturn]] void throwNoMoreChunks() const;
     bool loadHeader();
     uint64_t pointCount() const;
     void parseVLRs();
@@ -130,7 +131,7 @@ void basic_file::Private::readPoint(char *out)
             // The header can declare more points than the chunk table covers.
             chunk *next_chunk = current_chunk ? current_chunk + 1 : chunks.data();
             if (next_chunk == chunks.data() + chunks.size())
-                throw error("Can't read point. No more chunks.");
+                throwNoMoreChunks();
 
             pdecompressor = build_las_decompressor(stream->cb(), head12.point_format_id,
                 head12.ebCount());
@@ -143,6 +144,21 @@ void basic_file::Private::readPoint(char *out)
         pdecompressor->decompress(out);
         chunk_point_num++;
     }
+}
+
+void basic_file::Private::throwNoMoreChunks() const
+{
+    uint64_t count = 0;
+    for (const chunk& c : chunks)
+        count += c.count;
+
+    // Either the file is bad or the caller has read more points than there are.
+    if (count < pointCount())
+        throw error("Can't read point: all " + std::to_string(chunks.size()) +
+            " chunks have been read, but the header declares " + std::to_string(pointCount()) +
+            " points.");
+    throw error("Can't read point: all " + std::to_string(count) +
+        " points in the file have been read.");
 }
 
 bool basic_file::Private::loadHeader()

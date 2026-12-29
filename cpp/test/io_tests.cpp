@@ -519,7 +519,18 @@ TEST(io_tests, rejects_reads_past_last_chunk)
     }
     // Keep failing if the caller tries again.
     for (int i = 0; i < 5; ++i)
-        EXPECT_THROW(f.readPoint(reinterpret_cast<char *>(&p)), error);
+        EXPECT_EQ(errorMessage([&]() { f.readPoint(reinterpret_cast<char *>(&p)); }),
+            "Can't read point: all 3 chunks have been read, but the header declares 1000 "
+            "points.");
+
+    // The file is fine here, but the caller reads too many points.
+    declared = count;
+    std::memcpy(buf.data() + 107, &declared, sizeof(declared));
+    reader::mem_file good(buf.data(), buf.size());
+    for (int i = 0; i < count; ++i)
+        good.readPoint(reinterpret_cast<char *>(&p));
+    EXPECT_EQ(errorMessage([&]() { good.readPoint(reinterpret_cast<char *>(&p)); }),
+        "Can't read point: all 300 points in the file have been read.");
 }
 
 TEST(io_tests, rejects_point_read_with_empty_chunk_table)
@@ -527,7 +538,8 @@ TEST(io_tests, rejects_point_read_with_empty_chunk_table)
     reader::named_file f(testFile("no-points-1.3.laz"));
     std::vector<char> buf(f.header().point_record_length);
     for (int i = 0; i < 5; ++i)
-        EXPECT_THROW(f.readPoint(buf.data()), error);
+        EXPECT_EQ(errorMessage([&]() { f.readPoint(buf.data()); }),
+            "Can't read point: all 0 points in the file have been read.");
 }
 
 TEST(io_tests, extrabytes)
