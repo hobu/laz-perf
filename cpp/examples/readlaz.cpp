@@ -7,6 +7,7 @@
 #include <iostream>
 #include <string.h>
 #include <string>
+#include <vector>
 #ifdef EMSCRIPTEN_BUILD
 	#include <emscripten.h>
 #endif
@@ -46,10 +47,11 @@ int main(int argc, char *argv[]) {
 	lazperf::reader::generic_file f(file);
 
 	size_t count = f.pointCount();
-	char buf[256]; // a buffer large enough to hold our point
+	// The point size comes from the file, so a fixed-size buffer isn't safe.
+	std::vector<char> buf(f.header().point_record_length);
 
 	for(size_t i = 0 ; i < count ; i ++)
-		f.readPoint(buf); // read the point out
+		f.readPoint(buf.data()); // read the point out
 
 	return 0;
 }
