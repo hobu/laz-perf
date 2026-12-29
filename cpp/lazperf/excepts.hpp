@@ -33,10 +33,20 @@
 
 #include <stdexcept>
 
+// Some platforms, macOS among them, only match an exception thrown by a shared library with
+// a handler outside it if the type is visible in both. This is set here rather than with
+// LAZPERF_EXPORT, which is empty in the installed headers, so that it also works for code
+// built with hidden visibility. Windows matches exceptions by name and needs no export.
+#if defined(_WIN32) || defined(LAZPERF_VENDORED)
+#define LAZPERF_EXCEPTION
+#else
+#define LAZPERF_EXCEPTION __attribute__((visibility ("default")))
+#endif
+
 namespace lazperf
 {
 
-struct error : public std::runtime_error
+struct LAZPERF_EXCEPTION error : public std::runtime_error
 {
     error(const std::string& what) : std::runtime_error(what)
     {}

@@ -71,6 +71,6 @@ jobs:
         if: matrix.os != 'windows-latest'
         shell: bash -l {0}
         run: |
-            cd build
-            ctest build-shared
+            cd build-shared
+            ctest
 
