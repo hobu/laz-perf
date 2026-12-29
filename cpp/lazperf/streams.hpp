@@ -103,6 +103,9 @@ struct MemoryStream
 
     unsigned char getByte()
     {
+        // Layer sizes come from the file, so a layer can be shorter than its points need.
+        if (idx >= buf.size())
+            throw error("Unexpected end of compressed data.");
         return buf[idx++];
     }
 
