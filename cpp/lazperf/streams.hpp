@@ -31,6 +31,7 @@
 
 #include <vector>
 #include <iostream>
+#include <string>
 
 #include "lazperf.hpp"
 #include "excepts.hpp"
@@ -103,7 +104,19 @@ struct MemoryStream
 
     unsigned char getByte()
     {
+        // Layer sizes come from the file, so a layer can be shorter than its points need.
+        if (idx >= buf.size())
+            throwEnd();
         return buf[idx++];
+    }
+
+    // Kept out of getByte(), which is called for every byte. We can't tell how much data the
+    // points need in total, only that it's more than there is.
+    [[noreturn]] void throwEnd() const
+    {
+        throw error("Unexpected end of compressed data: at least " +
+            std::to_string((uint64_t)idx + 1) + " bytes required, " +
+            std::to_string(buf.size()) + " available.");
     }
 
     void getBytes(unsigned char *b, int len)

@@ -41,6 +41,7 @@
 #include <lazperf/writers.hpp>
 #include <lazperf/vlr.hpp>
 #include <lazperf/charbuf.hpp>
+#include <lazperf/streams.hpp>
 
 #include <cstdio>
 #include <cstring>
@@ -406,6 +407,76 @@ TEST(io_tests, rejects_negative_evlr_offset)
     std::memcpy(buf.data() + 235, &offset, sizeof(offset));
     std::memcpy(buf.data() + 243, &count, sizeof(count));
     EXPECT_THROW(reader::mem_file(buf.data(), buf.size()), error);
+}
+
+TEST(io_tests, memory_stream_rejects_reads_past_end)
+{
+    MemoryStream s;
+    EXPECT_EQ(errorMessage([&]() { s.getByte(); }),
+        "Unexpected end of compressed data: at least 1 bytes required, 0 available.");
+
+    s.putByte(7);
+    EXPECT_EQ(s.getByte(), 7);
+    EXPECT_EQ(errorMessage([&]() { s.getByte(); }),
+        "Unexpected end of compressed data: at least 2 bytes required, 1 available.");
+}
+
+TEST(io_tests, rejects_truncated_layer)
+{
+    // GHSA-x4fx-c8p6-6589: point formats 6 and up store each field in its own layer.
+    // Decoding used to run off the end of a layer shorter than its points need.
+    const std::string filename = makeTempFileName();
+    const int count = 1000;
+    {
+        writer::named_file::config c({0.01, 0.01, 0.01}, {0.0, 0.0, 0.0});
+        c.pdrf = 6;
+        c.minor_version = 4;
+        writer::named_file f(filename, c);
+
+        std::mt19937 gen(42);
+        std::uniform_int_distribution<int> dist(-100000, 100000);
+        for (int i = 0; i < count; ++i)
+        {
+            las::point14 p;
+            p.setX(dist(gen));
+            p.setY(dist(gen));
+            p.setZ(dist(gen));
+            p.setReturnNum(1);
+            p.setNumReturns(1);
+            f.writePoint(reinterpret_cast<const char *>(&p));
+        }
+        f.close();
+    }
+
+    std::vector<char> buf;
+    {
+        std::ifstream in(filename, std::ios::binary);
+        buf.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    }
+    std::remove(filename.c_str());
+
+    auto readAll = [&]()
+    {
+        reader::mem_file f(buf.data(), buf.size());
+        char out[sizeof(las::point14)];
+        for (int i = 0; i < count; ++i)
+            f.readPoint(out);
+    };
+    EXPECT_NO_THROW(readAll());
+
+    // The first chunk follows the 8-byte chunk table offset. It holds one raw point, the
+    // point count and then the layer sizes, of which the XY layer is the first.
+    uint32_t point_offset;
+    std::memcpy(&point_offset, buf.data() + 96, sizeof(point_offset));
+    const size_t xySizePos = point_offset + 8 + sizeof(las::point14) + 4;
+    uint32_t xySize;
+    std::memcpy(&xySize, buf.data() + xySizePos, sizeof(xySize));
+    ASSERT_GT(xySize, 1000u);
+
+    xySize = 4;
+    std::memcpy(buf.data() + xySizePos, &xySize, sizeof(xySize));
+    EXPECT_EQ(errorMessage(readAll),
+        "Unexpected end of compressed data: at least 5 bytes required, 4 available.");
 }
 
 TEST(io_tests, extrabytes)
