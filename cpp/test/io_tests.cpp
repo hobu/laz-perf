@@ -868,15 +868,20 @@ TEST(io_tests, chunk_count_is_limited_by_file_size)
     memcpy(buf.data() + 107, &count, sizeof(count));
     memcpy(buf.data() + tableOffset + 4, &count, sizeof(count));
 
-    try
-    {
-        reader::mem_file f(buf.data(), buf.size());
-        FAIL() << "Opened a file with an impossible chunk count.";
-    }
-    catch (const error& e)
-    {
-        EXPECT_STREQ(e.what(), "Bad chunk table. Too many chunks.");
-    }
+    // The compressed data is between the table offset and the table.
+    const int64_t size = tableOffset - pointOffset - 8;
+    EXPECT_EQ(errorMessage([&]() { reader::mem_file(buf.data(), buf.size()); }),
+        "Bad chunk table: 50000000 chunks, but only " + std::to_string(size) +
+        " bytes of compressed data.");
+
+    // A table that starts before the data leaves no room for any. Put it in the system
+    // identifier, at byte 26 of the header.
+    const uint32_t header[] = { 0, count };
+    tableOffset = 26;
+    memcpy(buf.data() + tableOffset, header, sizeof(header));
+    memcpy(buf.data() + pointOffset, &tableOffset, sizeof(tableOffset));
+    EXPECT_EQ(errorMessage([&]() { reader::mem_file(buf.data(), buf.size()); }),
+        "Bad chunk table: 50000000 chunks, but only 0 bytes of compressed data.");
 }
 
 TEST(io_tests, compression_decompression_is_symmetric)

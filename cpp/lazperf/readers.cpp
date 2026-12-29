@@ -28,6 +28,7 @@
 ===============================================================================
 */
 
+#include <algorithm>
 #include <limits>
 #include <string>
 
@@ -379,9 +380,10 @@ void basic_file::Private::parseChunkTable()
     // Don't trust the chunk count, as it's used to allocate the table. A chunk takes at least
     // a byte, except that there's a single empty chunk when there are no points. We've read
     // from chunkoffset, so we know that the file is really that large.
-    if (chunk_table_header.chunk_count > 1 &&
-            (int64_t)chunk_table_header.chunk_count > chunkoffset - (int64_t)firstChunkOffset())
-        throw error("Bad chunk table. Too many chunks.");
+    int64_t data_size = (std::max)(chunkoffset - (int64_t)firstChunkOffset(), (int64_t)0);
+    if (chunk_count > 1 && chunk_count > (uint64_t)data_size)
+        throw error("Bad chunk table: " + std::to_string(chunk_count) + " chunks, but only " +
+            std::to_string(data_size) + " bytes of compressed data.");
 
     // The point count comes from the file too, so it cannot be the only limit. Where
     // size_t is 32 bits (WASM), `chunk_count + 1` could still be truncated to 0 when
