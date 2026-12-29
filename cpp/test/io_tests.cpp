@@ -937,6 +937,24 @@ TEST(io_tests, chunk_count_is_limited_by_file_size)
         "Bad chunk table: 50000000 chunks, but only 0 bytes of compressed data.");
 }
 
+TEST(io_tests, chunk_count_is_limited_by_point_count_and_chunk_size)
+{
+    // Three chunks of 100 points.
+    std::vector<char> buf = chunkTestFile(0, 2, 300, 100);
+    auto open = [&](uint32_t points)
+    {
+        memcpy(buf.data() + 107, &points, sizeof(points));
+        return errorMessage([&]() { reader::mem_file(buf.data(), buf.size()); });
+    };
+
+    EXPECT_EQ(open(300), "");
+    EXPECT_EQ(open(201), "");
+    // An empty chunk is allowed at the end.
+    EXPECT_EQ(open(200), "");
+    EXPECT_EQ(open(199), "Bad chunk table: 3 chunks, but at most 2 allowed for 199 points in "
+        "chunks of 100.");
+}
+
 TEST(io_tests, compression_decompression_is_symmetric)
 {
     std::string fname = makeTempFileName();

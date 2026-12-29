@@ -116,6 +116,40 @@ TEST(lazperf_tests, decoder_rejects_invalid_initial_value)
         "but the arithmetic decoder allows at most 4294967294.");
 }
 
+TEST(lazperf_tests, decoder_rejects_values_that_are_too_large)
+{
+    // Read a value from a stream that starts with the bytes and return the error message, or an
+    // empty string if there's no error.
+    auto read = [](std::vector<unsigned char> bytes, bool isShort)
+    {
+        bytes.resize(20);
+        decoders::arithmetic<MemoryStream> decoder;
+        decoder.getInStream().putBytes(bytes.data(), bytes.size());
+        decoder.readInitBytes();
+        try
+        {
+            if (isShort)
+                decoder.readShort();
+            else
+                decoder.readByte();
+        }
+        catch (const error& e)
+        {
+            return std::string(e.what());
+        }
+        return std::string();
+    };
+
+    // The interval starts as 0xFFFFFFFF, so a short is the value divided by 0xFFFF, and a byte
+    // is the value divided by 0xFFFFFF.
+    EXPECT_EQ(read({ 0xFF, 0xFE, 0xFF, 0xFF }, true), "");
+    EXPECT_EQ(read({ 0xFF, 0xFF, 0x00, 0x00 }, true),
+        "Invalid compressed data: value 65536, but at most 65535 allowed.");
+    EXPECT_EQ(read({ 0xFF, 0xFF, 0xFE, 0xFF }, false), "");
+    EXPECT_EQ(read({ 0xFF, 0xFF, 0xFF, 0x00 }, false),
+        "Invalid compressed data: value 256, but at most 255 allowed.");
+}
+
 TEST(lazperf_tests, packers_canpack_rgb) {
 
 	las::rgb c(1<<15, 1<<14, 1<<13);
