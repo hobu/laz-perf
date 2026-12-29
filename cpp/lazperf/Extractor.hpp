@@ -36,8 +36,10 @@
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
+#include "excepts.hpp"
 #include "portable_endian.hpp"
 
 namespace lazperf
@@ -54,17 +56,34 @@ public:
 
       \param buf  Buffer to extract from.
       \param size  Buffer size.
+      \param name  Name of what the buffer contains, for error messages.
     */
-    LeExtractor(const char *buf, std::size_t size) : m_eback(buf),
-        m_egptr(buf + size), m_gptr(buf)
+    LeExtractor(const char *buf, std::size_t size, const char *name = "data") : m_eback(buf),
+        m_egptr(buf + size), m_gptr(buf), m_name(name)
     {}
 
 private:
     const char *m_eback;  ///< Start of the buffer (name from std::streambuf)
     const char *m_egptr;  ///< End of the buffer.
     const char *m_gptr;   ///< Current get position.
+    const char *m_name;   ///< Name of what the buffer contains.
 
 public:
+    /**
+      Throw unless the buffer has at least \ref size more bytes. The sizes in the message are
+      counted from the start of the buffer.
+
+      \param size  Number of bytes needed after the current position.
+    */
+    void require(size_t size) const
+    {
+        // seek() and skip() can leave us past the end.
+        if (m_gptr > m_egptr || size > (size_t)(m_egptr - m_gptr))
+            throw error(std::string("Not enough bytes for ") + m_name + ": " +
+                std::to_string(position() + size) + " required, " +
+                std::to_string(m_egptr - m_eback) + " available.");
+    }
+
     /**
       Determine if the buffer is good.
 
@@ -115,6 +134,7 @@ public:
     */
     void get(std::string& s, size_t size)
     {
+        require(size);
         s = std::string(m_gptr, size);
         m_gptr += size;
         while (size)
@@ -137,6 +157,7 @@ public:
     */
     void get(std::vector<char>& buf)
     {
+        require(buf.size());
         memcpy((char *)buf.data(), m_gptr, buf.size());
         m_gptr += buf.size();
     }
@@ -149,6 +170,7 @@ public:
     */
     void get(std::vector<unsigned char>& buf)
     {
+        require(buf.size());
         memcpy((char *)buf.data(), m_gptr, buf.size());
         m_gptr += buf.size();
     }
@@ -161,6 +183,7 @@ public:
     */
     void get(char *buf, size_t size)
     {
+        require(size);
         memcpy(buf, m_gptr, size);
         m_gptr += size;
     }
@@ -173,6 +196,7 @@ public:
     */
     void get(unsigned char *buf, size_t size)
     {
+        require(size);
         memcpy(buf, m_gptr, size);
         m_gptr += size;
     }
@@ -185,6 +209,7 @@ public:
     */
     LeExtractor& operator >> (uint8_t& v)
     {
+        require(sizeof(v));
         v = *(const uint8_t *)m_gptr++;
         return *this;
     }
@@ -197,6 +222,7 @@ public:
     */
     LeExtractor& operator >> (int8_t& v)
     {
+        require(sizeof(v));
         v = *(const int8_t *)m_gptr++;
         return *this;
     }
@@ -209,6 +235,7 @@ public:
     */
     LeExtractor& operator >> (uint16_t& v)
     {
+        require(sizeof(v));
         memcpy(&v, m_gptr, sizeof(v));
         v = le16toh(v);
         m_gptr += sizeof(v);
@@ -223,6 +250,7 @@ public:
     */
     LeExtractor& operator >> (int16_t& v)
     {
+        require(sizeof(v));
         memcpy(&v, m_gptr, sizeof(v));
         v = (int16_t)le16toh((uint16_t)v);
         m_gptr += sizeof(v);
@@ -237,6 +265,7 @@ public:
     */
     LeExtractor& operator >> (uint32_t& v)
     {
+        require(sizeof(v));
         memcpy(&v, m_gptr, sizeof(v));
         v = le32toh(v);
         m_gptr += sizeof(v);
@@ -251,6 +280,7 @@ public:
     */
     LeExtractor& operator >> (int32_t& v)
     {
+        require(sizeof(v));
         memcpy(&v, m_gptr, sizeof(v));
         v = (int32_t)le32toh((uint32_t)v);
         m_gptr += sizeof(v);
@@ -265,6 +295,7 @@ public:
     */
     LeExtractor& operator >> (uint64_t& v)
     {
+        require(sizeof(v));
         memcpy(&v, m_gptr, sizeof(v));
         v = le64toh(v);
         m_gptr += sizeof(v);
@@ -279,6 +310,7 @@ public:
     */
     LeExtractor& operator >> (int64_t& v)
     {
+        require(sizeof(v));
         memcpy(&v, m_gptr, sizeof(v));
         v = (int64_t)le64toh((uint64_t)v);
         m_gptr += sizeof(v);
@@ -293,6 +325,7 @@ public:
     */
     LeExtractor& operator >> (float& v)
     {
+        require(sizeof(v));
         memcpy(&v, m_gptr, sizeof(v));
         uint32_t tmp = le32toh(*(uint32_t *)(&v));
         memcpy(&v, &tmp, sizeof(tmp));
@@ -308,6 +341,7 @@ public:
     */
     LeExtractor& operator >> (double& v)
     {
+        require(sizeof(v));
         memcpy(&v, m_gptr, sizeof(v));
         uint64_t tmp = le64toh(*(uint64_t *)(&v));
         memcpy(&v, &tmp, sizeof(tmp));
