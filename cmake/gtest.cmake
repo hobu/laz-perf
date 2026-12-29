@@ -60,12 +60,14 @@ else()
     cmake_policy(SET CMP0135 NEW)  # for DOWNLOAD_EXTRACT_TIMESTAMP option
   endif()
 
+  # Update the hash below along with the version.
   set(GTEST_VERSION "1.15.2")
 
   include(FetchContent)
   FetchContent_Declare(
     googletest
     URL https://github.com/google/googletest/archive/refs/tags/v${GTEST_VERSION}.zip
+    URL_HASH SHA256=f179ec217f9b3b3f3c6e8b02d3e7eda997b49e4ce26d6b235c9053bec9c0bf9f
     EXCLUDE_FROM_ALL  # ignored before CMake 3.28
   )
 
