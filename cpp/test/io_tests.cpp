@@ -453,7 +453,7 @@ TEST(io_tests, rejects_truncated_layer)
     }
     std::remove(filename.c_str());
 
-    auto readAll = [&buf]()
+    auto readAll = [&]()
     {
         reader::mem_file f(buf.data(), buf.size());
         char out[sizeof(las::point14)];
