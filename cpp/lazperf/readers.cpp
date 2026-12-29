@@ -517,12 +517,16 @@ struct chunk_decompressor::Private
 {
     las_decompressor::ptr pdecompressor;
     const unsigned char *buf;
+    size_t size;
     size_t remaining;
 
-    void getBytes(unsigned char *b, int len)
+    void getBytes(unsigned char *b, size_t len)
     {
-        if (len < 0 || (size_t)len > remaining)
-            throw error("Unexpected end of chunk.");
+        // We can't tell how large the chunk should be, only that it's larger than this.
+        if (len > remaining)
+            throw error("Unexpected end of chunk: at least " +
+                std::to_string((uint64_t)(size - remaining) + len) + " bytes required, " +
+                std::to_string(size) + " available.");
         remaining -= len;
         while (len--)
             *b++ = *buf++;
@@ -539,6 +543,7 @@ chunk_decompressor::chunk_decompressor(int format, int ebCount, const char *srcb
     using namespace std::placeholders;
 
     p_->buf = reinterpret_cast<const unsigned char *>(srcbuf);
+    p_->size = srcsize;
     p_->remaining = srcsize;
     InputCb cb = std::bind(&Private::getBytes, p_.get(), _1, _2);
     p_->pdecompressor = build_las_decompressor(std::move(cb), format, ebCount);

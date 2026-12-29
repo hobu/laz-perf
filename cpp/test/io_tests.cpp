@@ -969,8 +969,15 @@ TEST(io_tests, chunk_decompressor_checks_buffer_size)
                 d.decompress(point.data());
         };
         EXPECT_NO_THROW(decompress(chunk.size()));
+
+        // The base fields of the first point aren't compressed.
+        EXPECT_EQ(errorMessage([&]() { decompress(10); }), "Unexpected end of chunk: at least " +
+            std::to_string(format < 6 ? 20 : 30) + " bytes required, 10 available.");
+
+        const std::string available = " " + std::to_string(chunk.size() - 1) + " available.";
+        const std::string message = errorMessage([&]() { decompress(chunk.size() - 1); });
+        EXPECT_NE(message.find(available), std::string::npos) << message;
         EXPECT_THROW(decompress(chunk.size() / 2), error);
-        EXPECT_THROW(decompress(10), error);
     }
 }
 
