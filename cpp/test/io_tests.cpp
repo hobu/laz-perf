@@ -385,7 +385,9 @@ TEST(io_tests, rejects_negative_chunk_table_offset)
     for (int64_t offset : { int64_t(-2), int64_t(-64), -(int64_t(1) << 60) })
     {
         std::memcpy(buf.data() + point_offset, &offset, sizeof(offset));
-        EXPECT_THROW(reader::mem_file(buf.data(), buf.size()), error);
+        EXPECT_EQ(errorMessage([&]() { reader::mem_file(buf.data(), buf.size()); }),
+            "Bad chunk table offset: " + std::to_string(offset) +
+            ", but it can't be negative.");
     }
 }
 
