@@ -830,6 +830,55 @@ TEST(io_tests, variable_chunks)
 }
 
 
+namespace
+{
+
+// Write a file of zeroed points and return its bytes so that a test can corrupt them.
+std::vector<char> chunkTestFile(int format, int minor, int count, unsigned chunkSize)
+{
+    writer::named_file::config c({ 1, 1, 1 }, { 0, 0, 0 }, chunkSize);
+    c.pdrf = format;
+    c.minor_version = minor;
+    std::string filename = makeTempFileName();
+    writer::named_file out(filename, c);
+    std::vector<char> point(baseCount(format));
+    for (int i = 0; i < count; ++i)
+        out.writePoint(point.data());
+    out.close();
+
+    std::ifstream in(filename, std::ios::binary);
+    std::vector<char> buf { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+    in.close();
+    std::remove(filename.c_str());
+    return buf;
+}
+
+} // unnamed namespace
+
+TEST(io_tests, chunk_count_is_limited_by_file_size)
+{
+    std::vector<char> buf = chunkTestFile(0, 2, 10, DefaultChunkSize);
+
+    // Set the chunk and point counts to the same large value.
+    uint32_t pointOffset;
+    int64_t tableOffset;
+    const uint32_t count = 50000000;
+    memcpy(&pointOffset, buf.data() + 96, sizeof(pointOffset));
+    memcpy(&tableOffset, buf.data() + pointOffset, sizeof(tableOffset));
+    memcpy(buf.data() + 107, &count, sizeof(count));
+    memcpy(buf.data() + tableOffset + 4, &count, sizeof(count));
+
+    try
+    {
+        reader::mem_file f(buf.data(), buf.size());
+        FAIL() << "Opened a file with an impossible chunk count.";
+    }
+    catch (const error& e)
+    {
+        EXPECT_STREQ(e.what(), "Bad chunk table. Too many chunks.");
+    }
+}
+
 TEST(io_tests, compression_decompression_is_symmetric)
 {
     std::string fname = makeTempFileName();
