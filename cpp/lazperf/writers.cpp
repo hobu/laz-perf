@@ -168,6 +168,9 @@ void basic_file::Private::writePoint(const char *p)
         {
             pcompressor = build_las_compressor(stream->cb(), head12.pointFormat(),
                 head12.ebCount());
+            if (!pcompressor)
+                throw error("Unsupported point format " +
+                    std::to_string(head12.pointFormat()) + ".");
             chunk_point_num = 0;
         }
         else if ((chunk_point_num == chunk_size) && !laz_vlr::variableChunks(chunk_size))
@@ -415,6 +418,8 @@ chunk_compressor::~chunk_compressor()
 chunk_compressor::chunk_compressor(int format, int ebCount) : p_(new Private)
 {
     p_->pcompressor = build_las_compressor(p_->stream.outCb(), format, ebCount);
+    if (!p_->pcompressor)
+        throw error("Unsupported point format " + std::to_string(format) + ".");
 }
 
 void chunk_compressor::compress(const char *inbuf)

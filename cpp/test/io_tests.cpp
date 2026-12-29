@@ -551,6 +551,48 @@ TEST(io_tests, extrabytes)
     compare(outLaz, testFile("extrabytes.las"));
 }
 
+namespace
+{
+
+// Write a file of zeroed points and return its bytes so that a test can corrupt them.
+std::vector<char> formatTestFile(int format, int minor, int count, unsigned chunkSize)
+{
+    writer::named_file::config c({ 1, 1, 1 }, { 0, 0, 0 }, chunkSize);
+    c.pdrf = format;
+    c.minor_version = minor;
+    std::string filename = makeTempFileName();
+    writer::named_file out(filename, c);
+    std::vector<char> point(baseCount(format));
+    for (int i = 0; i < count; ++i)
+        out.writePoint(point.data());
+    out.close();
+
+    std::ifstream in(filename, std::ios::binary);
+    std::vector<char> buf { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+    in.close();
+    std::remove(filename.c_str());
+    return buf;
+}
+
+} // unnamed namespace
+
+TEST(io_tests, unsupported_point_formats_throw)
+{
+    for (int format : { 4, 5, 9, 10 })
+    {
+        // The format is at offset 104. The high bit marks the file as compressed.
+        std::vector<char> buf = formatTestFile(format < 6 ? 0 : 6, 4, 2, DefaultChunkSize);
+        buf[104] = (char)(0x80 | format);
+
+        std::vector<char> point(100);
+        reader::mem_file f(buf.data(), buf.size());
+        EXPECT_THROW(f.readPoint(point.data()), error);
+        EXPECT_THROW(reader::chunk_decompressor(format, 0, buf.data()), error);
+        EXPECT_THROW(writer::chunk_compressor(format, 0), error);
+        EXPECT_THROW(formatTestFile(format, 4, 1, DefaultChunkSize), error);
+    }
+}
+
 TEST(io_tests, issue44)
 {
     // First make sure that we work on the laszip encoded file.
