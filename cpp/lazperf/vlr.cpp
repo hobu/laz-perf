@@ -57,7 +57,8 @@ void vlr_header::read(std::istream& in)
 
 void vlr_header::fill(const char *buf, size_t bufsize)
 {
-    LeExtractor s(buf, bufsize);
+    LeExtractor s(buf, bufsize, "VLR header");
+    s.require(Size);
 
     s >> reserved;
     s.get(user_id, 16);
@@ -104,7 +105,8 @@ void evlr_header::read(std::istream& in)
 
 void evlr_header::fill(const char *buf, size_t bufsize)
 {
-    LeExtractor s(buf, bufsize);
+    LeExtractor s(buf, bufsize, "EVLR header");
+    s.require(Size);
 
     s >> reserved;
     s.get(user_id, 16);
@@ -281,10 +283,12 @@ void laz_vlr::fill(const char *buf, size_t size)
 {
     uint16_t num_items;
 
-    LeExtractor s(buf, size);
+    LeExtractor s(buf, size, "LASzip VLR");
+    s.require(34);
     s >> compressor >> coder >> ver_major >> ver_minor >> revision >> options >>
         chunk_size >> num_points >> num_bytes >> num_items;
 
+    s.require(num_items * 6);
     items.clear();
     for (int i = 0; i < num_items; i++)
     {
@@ -363,7 +367,7 @@ void eb_vlr::read(std::istream& in, int byteSize)
 
 void eb_vlr::fill(const char *buf, size_t size)
 {
-    LeExtractor s(buf, size);
+    LeExtractor s(buf, size, "extra bytes VLR");
 
     int numItems = size / 192;
     items.clear();
@@ -530,7 +534,8 @@ void copc_info_vlr::read(std::istream& in)
 
 void copc_info_vlr::fill(const char *buf, size_t bufsize)
 {
-    LeExtractor s(buf, bufsize);
+    LeExtractor s(buf, bufsize, "COPC info VLR");
+    s.require(size());
 
     s >> center_x >> center_y >> center_z >> halfsize >> spacing;
     s >> root_hier_offset >> root_hier_size;

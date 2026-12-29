@@ -56,24 +56,34 @@ public:
 
       \param buf  Buffer to extract from.
       \param size  Buffer size.
+      \param name  Name of what the buffer contains, for error messages.
     */
-    LeExtractor(const char *buf, std::size_t size) : m_eback(buf),
-        m_egptr(buf + size), m_gptr(buf)
+    LeExtractor(const char *buf, std::size_t size, const char *name = "data") : m_eback(buf),
+        m_egptr(buf + size), m_gptr(buf), m_name(name)
     {}
 
 private:
     const char *m_eback;  ///< Start of the buffer (name from std::streambuf)
     const char *m_egptr;  ///< End of the buffer.
     const char *m_gptr;   ///< Current get position.
-
-    // Throw unless there are 'size' bytes left. seek() and skip() can leave us past the end.
-    void require(size_t size) const
-    {
-        if (m_gptr > m_egptr || size > (size_t)(m_egptr - m_gptr))
-            throw error("Unexpected end of data.");
-    }
+    const char *m_name;   ///< Name of what the buffer contains.
 
 public:
+    /**
+      Throw unless the buffer has at least \ref size more bytes. The sizes in the message are
+      counted from the start of the buffer.
+
+      \param size  Number of bytes needed after the current position.
+    */
+    void require(size_t size) const
+    {
+        // seek() and skip() can leave us past the end.
+        if (m_gptr > m_egptr || size > (size_t)(m_egptr - m_gptr))
+            throw error(std::string("Not enough bytes for ") + m_name + ": " +
+                std::to_string(position() + size) + " required, " +
+                std::to_string(m_egptr - m_eback) + " available.");
+    }
+
     /**
       Determine if the buffer is good.
 
