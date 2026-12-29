@@ -570,6 +570,9 @@ chunk_decompressor::chunk_decompressor(int format, int ebCount, const char *srcb
 {
     using namespace std::placeholders;
 
+    if (ebCount < 0)
+        throw error("Invalid extra byte count " + std::to_string(ebCount) + ".");
+
     p_->buf = reinterpret_cast<const unsigned char *>(srcbuf);
     p_->size = srcsize;
     p_->remaining = srcsize;
