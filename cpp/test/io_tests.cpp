@@ -412,11 +412,13 @@ TEST(io_tests, rejects_negative_evlr_offset)
 TEST(io_tests, memory_stream_rejects_reads_past_end)
 {
     MemoryStream s;
-    EXPECT_THROW(s.getByte(), error);
+    EXPECT_EQ(errorMessage([&]() { s.getByte(); }),
+        "Unexpected end of compressed data: at least 1 bytes required, 0 available.");
 
     s.putByte(7);
     EXPECT_EQ(s.getByte(), 7);
-    EXPECT_THROW(s.getByte(), error);
+    EXPECT_EQ(errorMessage([&]() { s.getByte(); }),
+        "Unexpected end of compressed data: at least 2 bytes required, 1 available.");
 }
 
 TEST(io_tests, rejects_truncated_layer)
@@ -473,7 +475,8 @@ TEST(io_tests, rejects_truncated_layer)
 
     xySize = 4;
     std::memcpy(buf.data() + xySizePos, &xySize, sizeof(xySize));
-    EXPECT_THROW(readAll(), error);
+    EXPECT_EQ(errorMessage(readAll),
+        "Unexpected end of compressed data: at least 5 bytes required, 4 available.");
 }
 
 TEST(io_tests, extrabytes)
