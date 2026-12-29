@@ -250,7 +250,9 @@ void basic_file::Private::parseVLRs()
 
             // Stream offsets are signed. A larger length would move us backwards below.
             if (h.data_length > (uint64_t)(std::numeric_limits<int64_t>::max)())
-                throw error("Invalid EVLR length.");
+                throw error("Invalid EVLR length: " + std::to_string(h.data_length) +
+                    " bytes, but at most " +
+                    std::to_string((std::numeric_limits<int64_t>::max)()) + " allowed.");
             vlr_index.emplace_back(h, f->tellg());
 
             // If we don't read the VLR, seek past it.

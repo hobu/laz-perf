@@ -764,7 +764,9 @@ TEST(io_tests, rejects_evlr_that_seeks_backwards)
     memcpy(buf.data() + 243, &count, sizeof(count));
     memcpy(buf.data() + offset + 20, &length, sizeof(length));
 
-    EXPECT_THROW(reader::mem_file(buf.data(), buf.size()), error);
+    EXPECT_EQ(errorMessage([&]() { reader::mem_file(buf.data(), buf.size()); }),
+        "Invalid EVLR length: 18446744073709551556 bytes, but at most 9223372036854775807 "
+        "allowed.");
 }
 
 TEST(io_tests, variable_chunks)
