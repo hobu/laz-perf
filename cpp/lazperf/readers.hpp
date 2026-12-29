@@ -97,7 +97,10 @@ class chunk_decompressor
 {
     struct Private;
 public:
+    // Without a size, invalid data can cause reads past the end of srcbuf. Prefer the version
+    // that takes one.
     LAZPERF_EXPORT chunk_decompressor(int format, int ebCount, const char *srcbuf);
+    LAZPERF_EXPORT chunk_decompressor(int format, int ebCount, const char *srcbuf, size_t srcsize);
     LAZPERF_EXPORT ~chunk_decompressor();
     LAZPERF_EXPORT void decompress(char *outbuf);
 

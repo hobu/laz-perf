@@ -60,6 +60,13 @@ public:
         decomp_.reset(new lazperf::reader::chunk_decompressor(pdrf, ebCount, buf));
     }
 
+    void open(int pdrf, int point_length, unsigned int inputBuf, size_t inputLen)
+    {
+        int ebCount = point_length - lazperf::baseCount(pdrf);
+        char *buf = reinterpret_cast<char *>(inputBuf);
+        decomp_.reset(new lazperf::reader::chunk_decompressor(pdrf, ebCount, buf, inputLen));
+    }
+
     void getPoint(unsigned int outBuf)
     {
         char *buf = reinterpret_cast<char *>(outBuf);
@@ -81,7 +88,10 @@ EMSCRIPTEN_BINDINGS(my_module) {
 
     class_<ChunkDecoder>("ChunkDecoder")
         .constructor()
-        .function("open", &ChunkDecoder::open)
+        .function("open",
+            select_overload<void(int, int, unsigned int)>(&ChunkDecoder::open))
+        .function("open",
+            select_overload<void(int, int, unsigned int, size_t)>(&ChunkDecoder::open))
         .function("getPoint", &ChunkDecoder::getPoint);
 }
 

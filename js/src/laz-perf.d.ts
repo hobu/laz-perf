@@ -18,7 +18,9 @@ declare class ChunkDecoder {
   open(
     pointDataRecordFormat: number,
     pointDataRecordLength: number,
-    pointer: Pointer
+    pointer: Pointer,
+    // Size of the chunk. Without it, invalid data can cause reads past the end.
+    length?: number
   ): void
 
   getPoint(pointer: Pointer): void
