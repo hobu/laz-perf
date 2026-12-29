@@ -14,6 +14,8 @@ endmacro(LAZPERF_ADD_TEST)
 configure_file(test_main.hpp.in ${CMAKE_CURRENT_BINARY_DIR}/test_main.hpp)
 
 LAZPERF_ADD_TEST(io_tests)
+# charbuf is internal, so a shared library does not export it. Build it into the test.
+target_sources(io_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../lazperf/charbuf.cpp)
 LAZPERF_ADD_TEST(lazperf_tests)
 LAZPERF_ADD_TEST(stream_tests)
 

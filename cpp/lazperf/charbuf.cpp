@@ -52,14 +52,14 @@ std::ios::pos_type charbuf::seekpos(std::ios::pos_type pos,
     pos -= m_bufOffset;
     if (which & std::ios_base::in)
     {
-        if (pos >= egptr() - eback())
+        if (pos < 0 || pos >= egptr() - eback())
             return -1;
         char *cpos = eback() + pos;
         setg(eback(), cpos, egptr());
     }
     if (which & std::ios_base::out)
     {
-        if (pos > epptr() - m_buf)
+        if (pos < 0 || pos > epptr() - m_buf)
             return -1;
         char *cpos = m_buf + pos;
         setp(cpos, epptr());

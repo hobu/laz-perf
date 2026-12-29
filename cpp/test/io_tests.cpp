@@ -40,6 +40,7 @@
 #include <lazperf/readers.hpp>
 #include <lazperf/writers.hpp>
 #include <lazperf/vlr.hpp>
+#include <lazperf/charbuf.hpp>
 
 #include <cstdio>
 #include <cstring>
@@ -342,6 +343,69 @@ TEST(io_tests, rejects_overflowing_chunk_count)
     };
     EXPECT_EQ(errorMessage(func), "Bad chunk table: 4294967295 chunks, but at most 1066 allowed "
         "for 1065 points.");
+}
+
+TEST(io_tests, charbuf_rejects_negative_positions)
+{
+    std::vector<char> v(64);
+
+    charbuf in(v);
+    std::istream is(&in);
+    is.seekg(-16);
+    EXPECT_TRUE(is.fail());
+
+    charbuf out(v);
+    std::ostream os(&out);
+    os.seekp(-16);
+    EXPECT_TRUE(os.fail());
+
+    // A position before the buffer's own starting offset is also out of range.
+    charbuf shifted(v, 100);
+    std::istream ss(&shifted);
+    ss.seekg(90);
+    EXPECT_TRUE(ss.fail());
+    ss.clear();
+    ss.seekg(110);
+    EXPECT_FALSE(ss.fail());
+}
+
+TEST(io_tests, rejects_negative_chunk_table_offset)
+{
+    // GHSA-x4fx-c8p6-6589: a negative chunk table offset moved the read position to
+    // before the start of the buffer passed to mem_file.
+    std::ifstream in(testFile("point10.las.laz"), std::ios::binary);
+    std::vector<char> buf((std::istreambuf_iterator<char>(in)),
+        std::istreambuf_iterator<char>());
+    ASSERT_GT(buf.size(), 104u);
+
+    uint32_t point_offset;
+    std::memcpy(&point_offset, buf.data() + 96, sizeof(point_offset));
+    ASSERT_LT((size_t)point_offset + 8, buf.size());
+
+    for (int64_t offset : { int64_t(-2), int64_t(-64), -(int64_t(1) << 60) })
+    {
+        std::memcpy(buf.data() + point_offset, &offset, sizeof(offset));
+        EXPECT_EQ(errorMessage([&]() { reader::mem_file(buf.data(), buf.size()); }),
+            "Bad chunk table offset: " + std::to_string(offset) +
+            ", but it can't be negative.");
+    }
+}
+
+TEST(io_tests, rejects_negative_evlr_offset)
+{
+    // The EVLR offset is unsigned in the header but becomes a signed stream position,
+    // so a large value reached the same out-of-bounds seek as the chunk table offset.
+    std::ifstream in(testFile("point-time-1.4.las.laz"), std::ios::binary);
+    std::vector<char> buf((std::istreambuf_iterator<char>(in)),
+        std::istreambuf_iterator<char>());
+    ASSERT_GT(buf.size(), 375u);
+
+    // In a LAS 1.4 header the EVLR offset is at byte 235 and the EVLR count at 243.
+    int64_t offset = -64;
+    uint32_t count = 1;
+    std::memcpy(buf.data() + 235, &offset, sizeof(offset));
+    std::memcpy(buf.data() + 243, &count, sizeof(count));
+    EXPECT_THROW(reader::mem_file(buf.data(), buf.size()), error);
 }
 
 TEST(io_tests, extrabytes)

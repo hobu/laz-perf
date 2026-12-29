@@ -292,6 +292,9 @@ void basic_file::Private::parseChunkTable()
 
     if (chunkoffset == -1)
         throw error("Chunk table offset == -1 is not supported at this time");
+    if (chunkoffset < 0)
+        throw error("Bad chunk table offset: " + std::to_string(chunkoffset) +
+            ", but it can't be negative.");
 
     // Go to the chunk offset and read in the table
     f->seekg(chunkoffset);
