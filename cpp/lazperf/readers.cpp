@@ -189,6 +189,12 @@ bool basic_file::Private::loadHeader()
     else if (head12.version.minor > 4)
         return false;
 
+    // The extra byte count is what remains of the record after the standard fields. It's
+    // negative if the record can't hold the fields of its point format.
+    if (head12.ebCount() < 0)
+        throw error("Point record length " + std::to_string(head12.point_record_length) +
+            " is too short for point format " + std::to_string(head12.pointFormat()) + ".");
+
     if (head12.compressed())
         compressed = true;
 
