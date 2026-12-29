@@ -102,7 +102,7 @@ for (let i = 0; i < pointCount; ++i) {
 
 // Chunk decoder API.
 const decoder = new LazPerf.ChunkDecoder()
-decoder.open(pointDataRecordFormat, pointDataRecordLength, chunkPointer)
+decoder.open(pointDataRecordFormat, pointDataRecordLength, chunkPointer, chunkByteLength)
 for (let i = 0; i < pointCount; ++i) {
     decoder.getPoint(dataPointer)
     // Do something with point data.

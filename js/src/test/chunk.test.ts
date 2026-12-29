@@ -50,7 +50,12 @@ test('chunk decoder', async () => {
   )
 
   try {
-    decoder.open(pointDataRecordFormat, pointDataRecordLength, chunkPtr)
+    decoder.open(
+      pointDataRecordFormat,
+      pointDataRecordLength,
+      chunkPtr,
+      chunk.byteLength
+    )
 
     for (let i = 0; i < 2; ++i) {
       decoder.getPoint(dataPtr)

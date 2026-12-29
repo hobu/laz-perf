@@ -947,6 +947,40 @@ TEST(io_tests, writes_bbox_to_header)
     EXPECT_EQ(reader.header().maxz, 3.0);
 }
 
+TEST(io_tests, chunk_decompressor_checks_buffer_size)
+{
+    for (int format : { 0, 1, 2, 3, 6, 7, 8 })
+    {
+        std::vector<char> point(baseCount(format));
+        writer::chunk_compressor c(format, 0);
+        for (int i = 0; i < 100; ++i)
+        {
+            point[0] = (char)(i * 37);
+            c.compress(point.data());
+        }
+        std::vector<unsigned char> chunk = c.done();
+
+        auto decompress = [&](size_t size)
+        {
+            // Use a buffer of exactly the size so that a sanitizer can see an overread.
+            std::vector<char> buf(chunk.begin(), chunk.begin() + size);
+            reader::chunk_decompressor d(format, 0, buf.data(), buf.size());
+            for (int i = 0; i < 100; ++i)
+                d.decompress(point.data());
+        };
+        EXPECT_NO_THROW(decompress(chunk.size()));
+
+        // The base fields of the first point aren't compressed.
+        EXPECT_EQ(errorMessage([&]() { decompress(10); }), "Unexpected end of chunk: at least " +
+            std::to_string(format < 6 ? 20 : 30) + " bytes required, 10 available.");
+
+        const std::string available = " " + std::to_string(chunk.size() - 1) + " available.";
+        const std::string message = errorMessage([&]() { decompress(chunk.size() - 1); });
+        EXPECT_NE(message.find(available), std::string::npos) << message;
+        EXPECT_THROW(decompress(chunk.size() / 2), error);
+    }
+}
+
 TEST(io_tests, issue22)
 {
     std::string infile(testFile("classification.txt"));
