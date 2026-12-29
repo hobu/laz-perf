@@ -586,10 +586,14 @@ TEST(io_tests, unsupported_point_formats_throw)
 
         std::vector<char> point(100);
         reader::mem_file f(buf.data(), buf.size());
-        EXPECT_THROW(f.readPoint(point.data()), error);
-        EXPECT_THROW(reader::chunk_decompressor(format, 0, buf.data()), error);
-        EXPECT_THROW(writer::chunk_compressor(format, 0), error);
-        EXPECT_THROW(formatTestFile(format, 4, 1, DefaultChunkSize), error);
+        const std::string message = "Unsupported point format " + std::to_string(format) +
+            ". The supported formats are 0 to 3 and 6 to 8.";
+        EXPECT_EQ(errorMessage([&]() { f.readPoint(point.data()); }), message);
+        EXPECT_EQ(errorMessage([&]() { reader::chunk_decompressor(format, 0, buf.data()); }),
+            message);
+        EXPECT_EQ(errorMessage([&]() { writer::chunk_compressor(format, 0); }), message);
+        EXPECT_EQ(errorMessage([&]() { formatTestFile(format, 4, 1, DefaultChunkSize); }),
+            message);
     }
 }
 

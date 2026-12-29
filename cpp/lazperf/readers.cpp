@@ -137,7 +137,8 @@ void basic_file::Private::readPoint(char *out)
                 head12.ebCount());
             if (!pdecompressor)
                 throw error("Unsupported point format " +
-                    std::to_string(head12.pointFormat()) + ".");
+                    std::to_string(head12.pointFormat()) +
+                    ". The supported formats are 0 to 3 and 6 to 8.");
 
             // reset chunk state
             current_chunk = next_chunk;
@@ -533,7 +534,8 @@ chunk_decompressor::chunk_decompressor(int format, int ebCount, const char *srcb
     InputCb cb = std::bind(&Private::getBytes, p_.get(), _1, _2);
     p_->pdecompressor = build_las_decompressor(std::move(cb), format, ebCount);
     if (!p_->pdecompressor)
-        throw error("Unsupported point format " + std::to_string(format) + ".");
+        throw error("Unsupported point format " + std::to_string(format) +
+            ". The supported formats are 0 to 3 and 6 to 8.");
 }
 
 chunk_decompressor::~chunk_decompressor()
