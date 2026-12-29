@@ -877,6 +877,24 @@ TEST(io_tests, can_decode_large_files_from_memory)
     }
 }
 
+TEST(io_tests, vlr_fill_checks_buffer_size)
+{
+    std::vector<char> data = laz_vlr(3, 0, DefaultChunkSize).data();
+    laz_vlr laz;
+    EXPECT_NO_THROW(laz.fill(data.data(), data.size()));
+    EXPECT_EQ(laz.items.size(), 3u);
+
+    // Ask for more items than there are in the buffer.
+    data[32] = 100;
+    EXPECT_THROW(laz.fill(data.data(), data.size()), error);
+
+    data.assign(20, 0);
+    EXPECT_THROW(laz.fill(data.data(), data.size()), error);
+    EXPECT_THROW(copc_info_vlr().fill(data.data(), data.size()), error);
+    EXPECT_THROW(vlr_header().fill(data.data(), data.size()), error);
+    EXPECT_THROW(evlr_header().fill(data.data(), data.size()), error);
+}
+
 TEST(io_tests, writes_bbox_to_header)
 {
     // First write a few points
