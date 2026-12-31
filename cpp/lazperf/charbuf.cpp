@@ -67,53 +67,53 @@ std::ios::pos_type charbuf::seekpos(std::ios::pos_type pos,
     return pos;
 }
 
+namespace
+{
+
+// Find the position 'off' from a place in a buffer, or -1 if it's outside of the buffer. Offsets
+// come from files and can be larger than a pointer, so check them before doing any arithmetic.
+std::streamoff findPosition(std::streamoff off, std::ios_base::seekdir dir,
+    std::streamoff current, std::streamoff size, std::streamoff bufOffset)
+{
+    switch (dir)
+    {
+    case std::ios::beg:
+        if (off < bufOffset || off - bufOffset > size)
+            return -1;
+        return off - bufOffset;
+    case std::ios::cur:
+        if (off < -current || off > size - current)
+            return -1;
+        return current + off;
+    case std::ios::end:
+        if (off < 0 || off > size)
+            return -1;
+        return size - off;
+    default:
+        return -1;  // Should never happen.
+    }
+}
+
+} // unnamed namespace
+
 std::ios::pos_type
 charbuf::seekoff(std::ios::off_type off, std::ios_base::seekdir dir,
     std::ios_base::openmode which)
 {
-    std::ios::pos_type pos;
-    char *cpos = nullptr;
+    std::streamoff pos = 0;
     if (which & std::ios_base::in)
     {
-        switch (dir)
-        {
-        case std::ios::beg:
-            cpos = eback() + off - m_bufOffset;
-            break;
-        case std::ios::cur:
-            cpos = gptr() + off;
-            break;
-        case std::ios::end:
-            cpos = egptr() - off;
-            break;
-        default:
-            break;  // Should never happen.
-        }
-        if (cpos < eback() || cpos > egptr())
+        pos = findPosition(off, dir, gptr() - eback(), egptr() - eback(), m_bufOffset);
+        if (pos < 0)
             return -1;
-        setg(eback(), cpos, egptr());
-        pos = cpos - eback();
+        setg(eback(), eback() + pos, egptr());
     }
     if (which & std::ios_base::out)
     {
-        switch (dir)
-        {
-        case std::ios::beg:
-            cpos = m_buf + off - m_bufOffset;
-            break;
-        case std::ios::cur:
-            cpos = pptr() + off;
-            break;
-        case std::ios::end:
-            cpos = egptr() - off;
-            break;
-        default:
-            break;  // Should never happen.
-        }
-        if (cpos < m_buf || cpos > epptr())
+        pos = findPosition(off, dir, pptr() - m_buf, epptr() - m_buf, m_bufOffset);
+        if (pos < 0)
             return -1;
-        setp(cpos, epptr());
-        pos = cpos - m_buf;
+        setp(m_buf + pos, epptr());
     }
     return pos;
 }

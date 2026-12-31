@@ -113,3 +113,34 @@ test('not legacy point count', async () => {
     laszip.delete()
   }
 })
+
+test('EVLR length that wraps around a 32-bit pointer', async () => {
+  const file = await fs.readFile(join(testdatadir, 'point-time-1.4.las.laz'))
+
+  // Append an EVLR header whose length moves a 32-bit pointer back to the start
+  // of the header, and claim that there are 1000 of them.  Without a check, the
+  // same header is read 1000 times and the file opens.
+  const evlrHeaderSize = 60
+  const evlr = Buffer.alloc(evlrHeaderSize)
+  evlr.writeBigUInt64LE(BigInt(2 ** 32 - evlrHeaderSize), 20)
+  file.writeBigUInt64LE(BigInt(file.byteLength), 235)
+  file.writeUInt32LE(1000, 243)
+  const data = Buffer.concat([file, evlr])
+
+  const LazPerf = await createLazPerf()
+  const laszip = new LazPerf.LASZip()
+  const filePtr = LazPerf._malloc(data.byteLength)
+  LazPerf.HEAPU8.set(
+    new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+    filePtr
+  )
+
+  // The exception isn't an Error, and its type depends on the Emscripten version.
+  let threw = false
+  try {
+    laszip.open(filePtr, data.byteLength)
+  } catch (e) {
+    threw = true
+  }
+  expect(threw).toBe(true)
+})
