@@ -9,6 +9,9 @@ on:
     types:
       - published
 
+permissions:
+  contents: read
+
 jobs:
   base:
     name: Base library ${{ matrix.os }}
@@ -19,15 +22,17 @@ jobs:
         # macos-latest is off for now. See the commit that removed it.
         os: ['ubuntu-latest', 'windows-latest']
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-python@v3
+      - uses: actions/checkout@0717577d45739eb3c851188b29f50ed6c0b2194e # v2.8.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@3542bca2639a428e1796aaa6a2ffef0c0f575566 # v3.1.4
         name: Install Python
         with:
           python-version: '3.10'
       - name: Checkout submodules
         run: git submodule update --init --recursive
 
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         if: matrix.os == 'windows-latest'
 
       - name: Install CMake and Ninja
