@@ -30,6 +30,7 @@
 #pragma GCC diagnostic ignored "-Wfloat-equal"
 #endif
 
+#include <functional>
 #include <memory>
 #include <random>
 
@@ -1053,6 +1054,110 @@ TEST(io_tests, issue22)
         EXPECT_EQ(cls[i], p10.classification);
     }
     std::remove(tempfile.c_str());
+}
+
+namespace
+{
+
+// Write a file of zeroed points and return its bytes so that a test can corrupt them.
+std::vector<char> vlrTestFile(int format, int minor, int count, unsigned chunkSize)
+{
+    writer::named_file::config c({ 1, 1, 1 }, { 0, 0, 0 }, chunkSize);
+    c.pdrf = format;
+    c.minor_version = minor;
+    std::string filename = makeTempFileName();
+    writer::named_file out(filename, c);
+    std::vector<char> point(baseCount(format));
+    for (int i = 0; i < count; ++i)
+        out.writePoint(point.data());
+    out.close();
+
+    std::ifstream in(filename, std::ios::binary);
+    std::vector<char> buf { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+    in.close();
+    std::remove(filename.c_str());
+    return buf;
+}
+
+} // unnamed namespace
+
+TEST(io_tests, vlr_lengths_are_not_trusted)
+{
+    auto addEvlr = [](const std::string& user, uint64_t length)
+    {
+        std::vector<char> buf = vlrTestFile(6, 4, 0, 0);
+        const uint64_t offset = buf.size();
+        const uint32_t count = 1;
+        memcpy(buf.data() + 235, &offset, sizeof(offset));
+        memcpy(buf.data() + 243, &count, sizeof(count));
+
+        evlr_header h { 0, user, 4, length, "" };
+        std::vector<char> evlr = h.data();
+        buf.insert(buf.end(), evlr.begin(), evlr.end());
+        buf.resize(buf.size() + 10);
+        return buf;
+    };
+
+    // Data that isn't in the file.
+    std::vector<char> buf = addEvlr("foo", 1ULL << 40);
+    reader::mem_file f(buf.data(), buf.size());
+    EXPECT_EQ(errorMessage([&]() { f.vlrData("foo", 4); }),
+        "Not enough bytes for VLR 'foo' 4: 1099511627776 required, 10 available.");
+
+    buf = addEvlr("foo", 10);
+    reader::mem_file f2(buf.data(), buf.size());
+    EXPECT_EQ(f2.vlrData("foo", 4).size(), 10u);
+
+    // The reader doesn't use the extra bytes VLR, so it's only read when asked for.
+    buf = addEvlr("LASF_Spec", 0x80000000);
+    reader::mem_file f3(buf.data(), buf.size());
+    EXPECT_EQ(errorMessage([&]() { f3.vlrData("LASF_Spec", 4); }),
+        "Not enough bytes for VLR 'LASF_Spec' 4: 2147483648 required, 10 available.");
+
+    std::istringstream empty;
+    EXPECT_EQ(errorMessage([&]() { eb_vlr::create(empty, -1); }),
+        "Invalid extra bytes VLR length: -1 bytes, but at least 0 required.");
+    EXPECT_EQ(errorMessage([&]() { wkt_vlr::create(empty, -1); }),
+        "Invalid WKT VLR length: -1 bytes, but at least 0 required.");
+}
+
+TEST(io_tests, vlr_reads_throw_when_data_is_missing)
+{
+    // Each of these is one byte short.
+    auto message = [](const std::vector<char>& data, std::function<void(std::istream&)> read)
+    {
+        std::istringstream good(std::string(data.begin(), data.end()));
+        EXPECT_NO_THROW(read(good));
+        std::istringstream bad(std::string(data.begin(), data.end() - 1));
+        return errorMessage([&]() { read(bad); });
+    };
+
+    EXPECT_EQ(message(vlr_header{ 0, "foo", 4, 0, "" }.data(),
+        [](std::istream& in) { vlr_header::create(in); }),
+        "Not enough bytes for VLR header: 54 required, 53 available.");
+    EXPECT_EQ(message(evlr_header{ 0, "foo", 4, 0, "" }.data(),
+        [](std::istream& in) { evlr_header::create(in); }),
+        "Not enough bytes for EVLR header: 60 required, 59 available.");
+    EXPECT_EQ(message(laz_vlr(0, 0, 50000).data(),
+        [](std::istream& in) { laz_vlr::create(in); }),
+        "Not enough bytes for LASzip VLR items: 6 required, 5 available.");
+    EXPECT_EQ(message(std::vector<char>(34),
+        [](std::istream& in) { laz_vlr::create(in); }),
+        "Not enough bytes for LASzip VLR: 34 required, 33 available.");
+    EXPECT_EQ(message(std::vector<char>(192),
+        [](std::istream& in) { eb_vlr::create(in, 192); }),
+        "Not enough bytes for extra bytes VLR: 192 required, 191 available.");
+    EXPECT_EQ(message(std::vector<char>(100),
+        [](std::istream& in) { wkt_vlr::create(in, 100); }),
+        "Not enough bytes for WKT VLR: 100 required, 99 available.");
+    EXPECT_EQ(message(copc_info_vlr().data(),
+        [](std::istream& in) { copc_info_vlr::create(in); }),
+        "Not enough bytes for COPC info VLR: 160 required, 159 available.");
+
+    // More data than is read at once.
+    EXPECT_EQ(message(std::vector<char>(3 << 20),
+        [](std::istream& in) { wkt_vlr::create(in, 3 << 20); }),
+        "Not enough bytes for WKT VLR: 3145728 required, 3145727 available.");
 }
 
 TEST(io_tests, vlrIndex)
