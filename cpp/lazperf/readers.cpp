@@ -293,14 +293,23 @@ std::vector<char> basic_file::Private::vlrData(const std::string& user_id, uint1
             // Reading points can leave the stream at EOF.
             f->clear();
             auto position = f->tellg();
-            f->seekg(rec.byte_offset);
-            data = readVlrData(*f, rec.data_length);
-            f->clear();
-            f->seekg(position);
-            if (data.size() != rec.data_length)
-                throw error("Not enough bytes for VLR '" + user_id + "' " +
-                    std::to_string(record_id) + ": " + std::to_string(rec.data_length) +
-                    " required, " + std::to_string(data.size()) + " available.");
+            auto restore = [&]()
+            {
+                f->clear();
+                f->seekg(position);
+            };
+            try
+            {
+                f->seekg(rec.byte_offset);
+                data = readVlrData(*f, rec.data_length,
+                    "VLR '" + user_id + "' " + std::to_string(record_id));
+            }
+            catch (...)
+            {
+                restore();
+                throw;
+            }
+            restore();
             break;
         }
     return data;

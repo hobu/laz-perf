@@ -41,25 +41,22 @@
 namespace lazperf
 {
 
-std::vector<char> readVlrData(std::istream& in, uint64_t size)
+std::vector<char> readVlrData(std::istream& in, uint64_t size, const std::string& name)
 {
     const uint64_t BlockSize = 1 << 20;
 
     std::vector<char> buf;
-    while (size)
+    while (buf.size() < size)
     {
-        const size_t count = (size_t)(std::min)(size, BlockSize);
+        const size_t count = (size_t)(std::min)(size - buf.size(), BlockSize);
         const size_t pos = buf.size();
 
         buf.resize(pos + count);
         in.read(buf.data() + pos, count);
         const size_t got = (size_t)in.gcount();
         if (got < count)
-        {
-            buf.resize(pos + got);
-            break;
-        }
-        size -= count;
+            throw error("Not enough bytes for " + name + ": " + std::to_string(size) +
+                " required, " + std::to_string(pos + got) + " available.");
     }
     return buf;
 }
@@ -75,8 +72,7 @@ vlr_header vlr_header::create(std::istream& in)
 
 void vlr_header::read(std::istream& in)
 {
-    std::vector<char> buf(Size);
-    in.read(buf.data(), buf.size());
+    std::vector<char> buf = readVlrData(in, Size, "VLR header");
     fill(buf.data(), buf.size());
 }
 
@@ -123,8 +119,7 @@ evlr_header evlr_header::create(std::istream& in)
 
 void evlr_header::read(std::istream& in)
 {
-    std::vector<char> buf(Size);
-    in.read(buf.data(), buf.size());
+    std::vector<char> buf = readVlrData(in, Size, "EVLR header");
     fill(buf.data(), buf.size());
 }
 
@@ -282,8 +277,7 @@ laz_vlr laz_vlr::create(std::istream& in)
 
 void laz_vlr::read(std::istream& in)
 {
-    std::vector<char> buf(34);
-    in.read(buf.data(), buf.size());
+    std::vector<char> buf = readVlrData(in, 34, "LASzip VLR");
     LeExtractor s(buf.data(), buf.size());
 
     uint16_t num_items;
@@ -291,8 +285,7 @@ void laz_vlr::read(std::istream& in)
     s >> compressor >> coder >> ver_major >> ver_minor >> revision >> options >>
         chunk_size >> num_points >> num_bytes >> num_items;
 
-    buf.resize(num_items * 6);
-    in.read(buf.data(), buf.size());
+    buf = readVlrData(in, num_items * 6, "LASzip VLR items");
     LeExtractor s2(buf.data(), buf.size());
     items.clear();
     for (int i = 0; i < num_items; i++)
@@ -388,7 +381,7 @@ void eb_vlr::read(std::istream& in, int byteSize)
     if (byteSize < 0)
         throw error("Invalid extra bytes VLR length: " + std::to_string(byteSize) +
             " bytes, but at least 0 required.");
-    std::vector<char> buf = readVlrData(in, byteSize);
+    std::vector<char> buf = readVlrData(in, byteSize, "extra bytes VLR");
     fill(buf.data(), buf.size());
 }
 
@@ -504,7 +497,7 @@ void wkt_vlr::read(std::istream& in, int byteSize)
     if (byteSize < 0)
         throw error("Invalid WKT VLR length: " + std::to_string(byteSize) +
             " bytes, but at least 0 required.");
-    std::vector<char> buf = readVlrData(in, byteSize);
+    std::vector<char> buf = readVlrData(in, byteSize, "WKT VLR");
     fill(buf.data(), buf.size());
 }
 
@@ -556,8 +549,7 @@ copc_info_vlr copc_info_vlr::create(std::istream& in)
 
 void copc_info_vlr::read(std::istream& in)
 {
-    std::vector<char> buf(size());
-    in.read(buf.data(), buf.size());
+    std::vector<char> buf = readVlrData(in, size(), "COPC info VLR");
     fill(buf.data(), buf.size());
 }
 

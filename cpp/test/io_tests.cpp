@@ -30,6 +30,7 @@
 #pragma GCC diagnostic ignored "-Wfloat-equal"
 #endif
 
+#include <functional>
 #include <memory>
 #include <random>
 
@@ -1118,6 +1119,45 @@ TEST(io_tests, vlr_lengths_are_not_trusted)
         "Invalid extra bytes VLR length: -1 bytes, but at least 0 required.");
     EXPECT_EQ(errorMessage([&]() { wkt_vlr::create(empty, -1); }),
         "Invalid WKT VLR length: -1 bytes, but at least 0 required.");
+}
+
+TEST(io_tests, vlr_reads_throw_when_data_is_missing)
+{
+    // Each of these is one byte short.
+    auto message = [](const std::vector<char>& data, std::function<void(std::istream&)> read)
+    {
+        std::istringstream good(std::string(data.begin(), data.end()));
+        EXPECT_NO_THROW(read(good));
+        std::istringstream bad(std::string(data.begin(), data.end() - 1));
+        return errorMessage([&]() { read(bad); });
+    };
+
+    EXPECT_EQ(message(vlr_header{ 0, "foo", 4, 0, "" }.data(),
+        [](std::istream& in) { vlr_header::create(in); }),
+        "Not enough bytes for VLR header: 54 required, 53 available.");
+    EXPECT_EQ(message(evlr_header{ 0, "foo", 4, 0, "" }.data(),
+        [](std::istream& in) { evlr_header::create(in); }),
+        "Not enough bytes for EVLR header: 60 required, 59 available.");
+    EXPECT_EQ(message(laz_vlr(0, 0, 50000).data(),
+        [](std::istream& in) { laz_vlr::create(in); }),
+        "Not enough bytes for LASzip VLR items: 6 required, 5 available.");
+    EXPECT_EQ(message(std::vector<char>(34),
+        [](std::istream& in) { laz_vlr::create(in); }),
+        "Not enough bytes for LASzip VLR: 34 required, 33 available.");
+    EXPECT_EQ(message(std::vector<char>(192),
+        [](std::istream& in) { eb_vlr::create(in, 192); }),
+        "Not enough bytes for extra bytes VLR: 192 required, 191 available.");
+    EXPECT_EQ(message(std::vector<char>(100),
+        [](std::istream& in) { wkt_vlr::create(in, 100); }),
+        "Not enough bytes for WKT VLR: 100 required, 99 available.");
+    EXPECT_EQ(message(copc_info_vlr().data(),
+        [](std::istream& in) { copc_info_vlr::create(in); }),
+        "Not enough bytes for COPC info VLR: 160 required, 159 available.");
+
+    // More data than is read at once.
+    EXPECT_EQ(message(std::vector<char>(3 << 20),
+        [](std::istream& in) { wkt_vlr::create(in, 3 << 20); }),
+        "Not enough bytes for WKT VLR: 3145728 required, 3145727 available.");
 }
 
 TEST(io_tests, vlrIndex)
