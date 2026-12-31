@@ -31,6 +31,7 @@
 #endif
 
 #include <functional>
+#include <limits>
 #include <memory>
 #include <random>
 
@@ -369,6 +370,41 @@ TEST(io_tests, charbuf_rejects_negative_positions)
     ss.clear();
     ss.seekg(110);
     EXPECT_FALSE(ss.fail());
+}
+
+TEST(io_tests, charbuf_rejects_offsets_outside_of_buffer)
+{
+    const std::ios::off_type Max = (std::numeric_limits<std::ios::off_type>::max)();
+    const std::ios::off_type Min = (std::numeric_limits<std::ios::off_type>::min)();
+    std::vector<char> v(1000);
+
+    for (std::ios::openmode mode : { std::ios::in, std::ios::out })
+    {
+        charbuf buf(v);
+        EXPECT_EQ(buf.pubseekoff(400, std::ios::beg, mode), 400);
+        EXPECT_EQ(buf.pubseekoff(-100, std::ios::cur, mode), 300);
+        EXPECT_EQ(buf.pubseekoff(200, std::ios::cur, mode), 500);
+
+        // The larger ones wrap around to a position in the buffer with 32-bit pointers.
+        for (std::ios::off_type off : { (std::ios::off_type)501, ((std::ios::off_type)1 << 32) - 60,
+            (std::ios::off_type)1 << 32, Max, (std::ios::off_type)-501, Min })
+            EXPECT_EQ(buf.pubseekoff(off, std::ios::cur, mode), -1) << off;
+        for (std::ios::off_type off : { (std::ios::off_type)1001,
+            ((std::ios::off_type)1 << 32) + 10, Max, (std::ios::off_type)-1, Min })
+        {
+            EXPECT_EQ(buf.pubseekoff(off, std::ios::beg, mode), -1) << off;
+            EXPECT_EQ(buf.pubseekoff(off, std::ios::end, mode), -1) << off;
+        }
+
+        // None of those moved it.
+        EXPECT_EQ(buf.pubseekoff(0, std::ios::cur, mode), 500);
+        EXPECT_EQ(buf.pubseekoff(500, std::ios::cur, mode), 1000);
+        EXPECT_EQ(buf.pubseekoff(0, std::ios::end, mode), 1000);
+
+        charbuf shifted(v, 100);
+        EXPECT_EQ(shifted.pubseekoff(150, std::ios::beg, mode), 50);
+        EXPECT_EQ(shifted.pubseekoff(99, std::ios::beg, mode), -1);
+    }
 }
 
 TEST(io_tests, rejects_negative_chunk_table_offset)
