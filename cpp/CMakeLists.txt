@@ -14,6 +14,7 @@ add_library(lazperf::lazperf ALIAS lazperf)
 install(
     FILES
         lazperf/lazperf.hpp
+        lazperf/excepts.hpp
         lazperf/filestream.hpp
         lazperf/header.hpp
         lazperf/readers.hpp
