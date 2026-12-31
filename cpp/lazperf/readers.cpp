@@ -189,6 +189,14 @@ bool basic_file::Private::loadHeader()
     else if (head12.version.minor > 4)
         return false;
 
+    // The extra byte count is what remains of the record after the standard fields. It's
+    // negative if the record can't hold the fields of its point format.
+    if (head12.ebCount() < 0)
+        throw error("Point record length " + std::to_string(head12.point_record_length) +
+            " is too short for point format " + std::to_string(head12.pointFormat()) +
+            ", which needs at least " + std::to_string(baseCount(head12.point_format_id)) +
+            " bytes.");
+
     if (head12.compressed())
         compressed = true;
 
@@ -563,6 +571,10 @@ chunk_decompressor::chunk_decompressor(int format, int ebCount, const char *srcb
     size_t srcsize) : p_(new Private)
 {
     using namespace std::placeholders;
+
+    if (ebCount < 0)
+        throw error("Invalid extra byte count: " + std::to_string(ebCount) +
+            ", but at least 0 required.");
 
     p_->buf = reinterpret_cast<const unsigned char *>(srcbuf);
     p_->size = srcsize;

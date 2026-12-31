@@ -598,6 +598,59 @@ TEST(io_tests, unsupported_point_formats_throw)
     }
 }
 
+TEST(io_tests, chunk_decompressor_rejects_negative_extra_bytes)
+{
+    // Callers get the extra byte count by subtracting the size of the format from the point
+    // record length, so a record that is too short makes it negative.
+    const char buf[100] = {};
+    for (int format : { 0, 1, 2, 3, 6, 7, 8 })
+    {
+        const std::string message = "Invalid extra byte count: -1, but at least 0 required.";
+        EXPECT_EQ(errorMessage([&]() { reader::chunk_decompressor(format, -1, buf); }), message);
+        EXPECT_EQ(errorMessage([&]() {
+            reader::chunk_decompressor(format, -1, buf, sizeof(buf)); }), message);
+        EXPECT_NO_THROW(reader::chunk_decompressor(format, 0, buf, sizeof(buf)));
+        EXPECT_NO_THROW(reader::chunk_decompressor(format, 3, buf, sizeof(buf)));
+    }
+}
+
+TEST(io_tests, rejects_point_records_shorter_than_format)
+{
+    // The point format is at offset 104 and the point record length at 105.
+    auto setLength = [](std::vector<char>& buf, int length)
+    {
+        uint16_t val = (uint16_t)length;
+        memcpy(buf.data() + 105, &val, sizeof(val));
+    };
+
+    for (int format : { 0, 1, 2, 3, 6, 7, 8 })
+        for (unsigned chunkSize : { 0u, DefaultChunkSize })   // 0 is uncompressed
+        {
+            std::vector<char> buf = formatTestFile(format, 4, 2, chunkSize);
+            const int size = baseCount(format);
+            {
+                std::vector<char> point(size);
+                reader::mem_file f(buf.data(), buf.size());
+                EXPECT_EQ(f.header().point_record_length, size);
+                EXPECT_NO_THROW(f.readPoint(point.data()));
+            }
+            for (int length : { size - 1, 1, 0 })
+            {
+                setLength(buf, length);
+                EXPECT_EQ(errorMessage([&]() { reader::mem_file(buf.data(), buf.size()); }),
+                    "Point record length " + std::to_string(length) +
+                    " is too short for point format " + std::to_string(format) +
+                    ", which needs at least " + std::to_string(size) + " bytes.");
+            }
+        }
+
+    // We don't know the size of formats we don't support, so they aren't checked.
+    std::vector<char> buf = formatTestFile(0, 4, 2, 0);
+    buf[104] = 4;
+    setLength(buf, 10);
+    EXPECT_NO_THROW(reader::mem_file(buf.data(), buf.size()));
+}
+
 TEST(io_tests, issue44)
 {
     // First make sure that we work on the laszip encoded file.
