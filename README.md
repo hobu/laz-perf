@@ -62,9 +62,9 @@ You can also use LAZperf to read LAZ data from an entire LAZ or LAS file:
 
     reader::named_file f(filename);
 
-    char pointbuf[100];
+    std::vector<char> pointbuf(f.header().point_record_length);
     for (size_t i = 0; i < f.header().point_count; ++i)
-        f.readPoint(pointbuf);
+        f.readPoint(pointbuf.data());
 
 A memory file interface exists If your LAS/LAZ data is internal rather than in a file:
 
@@ -72,9 +72,9 @@ A memory file interface exists If your LAS/LAZ data is internal rather than in a
 
     reader::mem_file f(buf, bufsize);
 
-    char pointbuf[100];
+    std::vector<char> pointbuf(f.header().point_record_length);
     for (size_t i = 0; i < f.header().point_count; ++i)
-        f.readPoint(pointbuf);
+        f.readPoint(pointbuf.data());
 
 
 # Using LAZperf in JavaScript/TypeScript
