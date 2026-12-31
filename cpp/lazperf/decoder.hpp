@@ -278,27 +278,39 @@ public:
         return sym;
     }
 
+    // An encoder never writes these, but the interval isn't always a multiple of the number of
+    // values, so invalid data can decode to a value that's too large.
+    [[noreturn]] static void throwInvalid(uint32_t value, int bits)
+    {
+        throw error("Invalid compressed data: read the value " + std::to_string(value) +
+            " where " + (bits == 8 ? "an " : "a ") + std::to_string(bits) +
+            "-bit number was expected, which allows at most " +
+            std::to_string((1u << bits) - 1) + ".");
+    }
+
     uint8_t readByte()
     {
         uint32_t sym = value / (length >>= 8);            // decode symbol, change length
+        if (sym >= (1u << 8))
+            throwInvalid(sym, 8);
         value -= length * sym;                                    // update interval
 
         if (length < AC__MinLength)
             renorm_dec_interval();        // renormalization
 
-        assert(sym < (1 << 8));
         return (uint8_t)sym;
     }
 
     uint16_t readShort()
     {
         uint32_t sym = value / (length >>= 16);           // decode symbol, change length
+        if (sym >= (1u << 16))
+            throwInvalid(sym, 16);
         value -= length * sym;                                    // update interval
 
         if (length < AC__MinLength)
             renorm_dec_interval();        // renormalization
 
-        assert(sym < (1<<16));
         return (uint16_t)sym;
     }
 

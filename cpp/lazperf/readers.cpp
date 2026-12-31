@@ -393,6 +393,13 @@ void basic_file::Private::parseChunkTable()
         throw error("Bad chunk table: " + std::to_string(chunk_count) + " chunks, but only " +
             std::to_string(data_size) + " bytes of compressed data.");
 
+    // With a fixed chunk size, all the chunks but the last are full.
+    if (!laz.variableChunks() && chunk_count - 1 > pointCount() / laz.chunk_size)
+        throw error("Bad chunk table: " + std::to_string(chunk_count) + " chunks, but at most " +
+            std::to_string(pointCount() / laz.chunk_size + 1) + " allowed for " +
+            std::to_string(pointCount()) + " points in chunks of " +
+            std::to_string(laz.chunk_size) + ".");
+
     // The point count comes from the file too, so it cannot be the only limit. Where
     // size_t is 32 bits (WASM), `chunk_count + 1` could still be truncated to 0 when
     // passed to resize().
@@ -430,11 +437,9 @@ void basic_file::Private::parseChunkTable()
         }
         else
         {
+            // This is only true for the last chunk, because of the check above.
             if (total_points < laz.chunk_size)
-            {
                 count = (uint32_t) total_points;
-                assert(i == chunk_count - 1);
-            }
             else
             {
                 count = laz.chunk_size;
