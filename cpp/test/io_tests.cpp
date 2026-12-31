@@ -1107,12 +1107,11 @@ TEST(io_tests, vlr_lengths_are_not_trusted)
     reader::mem_file f2(buf.data(), buf.size());
     EXPECT_EQ(f2.vlrData("foo", 4).size(), 10u);
 
-    // The extra bytes VLR is read on open.
-    buf = addEvlr("LASF_Spec", 0x7FFFFFFF);
-    EXPECT_NO_THROW(reader::mem_file(buf.data(), buf.size()));
+    // The reader doesn't use the extra bytes VLR, so it's only read when asked for.
     buf = addEvlr("LASF_Spec", 0x80000000);
-    EXPECT_EQ(errorMessage([&]() { reader::mem_file(buf.data(), buf.size()); }),
-        "Invalid extra bytes VLR length: 2147483648 bytes, but at most 2147483647 allowed.");
+    reader::mem_file f3(buf.data(), buf.size());
+    EXPECT_EQ(errorMessage([&]() { f3.vlrData("LASF_Spec", 4); }),
+        "Not enough bytes for VLR 'LASF_Spec' 4: 2147483648 required, 10 available.");
 
     std::istringstream empty;
     EXPECT_EQ(errorMessage([&]() { eb_vlr::create(empty, -1); }),

@@ -57,7 +57,7 @@ struct basic_file::Private
     bool loadHeader();
     uint64_t pointCount() const;
     void parseVLRs();
-    bool extractVlr(const std::string& user_id, uint16_t record_id, uint64_t data_length);
+    bool extractVlr(const std::string& user_id, uint16_t record_id);
     std::vector<char> vlrData(const std::string& user_id, uint16_t record_id);
     void parseChunkTable();
     void validateHeader();
@@ -70,7 +70,6 @@ struct basic_file::Private
     bool compressed {false};
     las_decompressor::ptr pdecompressor;
     laz_vlr laz;
-    eb_vlr eb;
     chunk *current_chunk {nullptr};
     uint32_t chunk_point_num {0};
     std::vector<chunk> chunks;
@@ -233,7 +232,7 @@ void basic_file::Private::parseVLRs()
         vlr_index.emplace_back(h, f->tellg());
 
         // If we don't read the VLR, seek past it.
-        if (!extractVlr(h.user_id, h.record_id, h.data_length))
+        if (!extractVlr(h.user_id, h.record_id))
             f->seekg(h.data_length, std::ios::cur); // jump forward
         count++;
     }
@@ -256,7 +255,7 @@ void basic_file::Private::parseVLRs()
             vlr_index.emplace_back(h, f->tellg());
 
             // If we don't read the VLR, seek past it.
-            if (!extractVlr(h.user_id, h.record_id, h.data_length))
+            if (!extractVlr(h.user_id, h.record_id))
                 f->seekg(h.data_length, std::ios::cur); // jump forward
             count++;
         }
@@ -266,8 +265,7 @@ void basic_file::Private::parseVLRs()
         throw error("Couldn't find LASZIP VLR");
 }
 
-bool basic_file::Private::extractVlr(const std::string& user_id, uint16_t record_id,
-    uint64_t data_length)
+bool basic_file::Private::extractVlr(const std::string& user_id, uint16_t record_id)
 {
     // Extract LASzip VLR
     if (user_id == "laszip encoded" && record_id == 22204)
@@ -278,16 +276,6 @@ bool basic_file::Private::extractVlr(const std::string& user_id, uint16_t record
             throw error(std::string("Mismatch between point format of ") +
                     std::to_string(head12.pointFormat()) + " and compressor version of " +
                     std::to_string((int)laz.compressor) + ".");
-        return true;
-    }
-    // Extract EB VLR
-    else if (user_id == "LASF_Spec" && record_id == 4)
-    {
-        if (data_length > (uint64_t)(std::numeric_limits<int>::max)())
-            throw error("Invalid extra bytes VLR length: " + std::to_string(data_length) +
-                " bytes, but at most " + std::to_string((std::numeric_limits<int>::max)()) +
-                " allowed.");
-        eb.read(*f, (int) data_length);
         return true;
     }
     return false;
